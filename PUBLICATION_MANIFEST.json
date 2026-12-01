@@ -9,7 +9,7 @@
   "nativeSourceContentSha256": "e5ddb4cdeb9d70f9153ac58eeb2dd588c92de3eb4b74c2232c61207d72fe62e5",
   "binaryDistribution": false,
   "qualification": "Local Windows evidence for this source includes the locked CLI and four companions, a strict Desktop protocol comparison, startup preflight and three loopback-provider scenarios. See docs/validation.md for the scope of each observation.",
-  "sourceSnapshotSha256": "6c420e9b4340b7291a8c128e192719597d037200718cb554b6e3e1b7daffd442",
+  "sourceSnapshotSha256": "e5a9968381d2ef8cb9cf3ec9a7b4f1457abd3fe93ff8fb34fd97d3e963f99ed2",
   "sourceSnapshotMethod": "sha256(sorted POSIX path + NUL + file sha256 + LF), excludes publication manifest",
   "files": [
     {
@@ -159,8 +159,8 @@
     },
     {
       "path": "docs/validation.md",
-      "bytes": 41606,
-      "sha256": "b5fed91aa8fddd2c3418523143a0458fd661fe627d1fe7441809096cebca7ca2"
+      "bytes": 42070,
+      "sha256": "56f498eb18fdd58a71553d1c1f7dadbb09e32b5242f113c3e40f933a56cd9539"
     },
     {
       "path": "licenses/Apache-2.0.txt",
@@ -274,8 +274,8 @@
     },
     {
       "path": "scripts/backend-discovery.ps1",
-      "bytes": 10742,
-      "sha256": "10e21a0c6c121a6a9732dcdc6d46e85333645d6cb0b70f92730b6310ab733206"
+      "bytes": 11477,
+      "sha256": "1ae52ad83f96a5e6153c40663408086dcad8c7ab7bbff8123148141d01976b0e"
     },
     {
       "path": "scripts/build-native.ps1",
@@ -424,8 +424,8 @@
     },
     {
       "path": "tests/backend-discovery.ps1",
-      "bytes": 21701,
-      "sha256": "1a92ffa661b0693243d55dbce03340fb9b6171fafd977c4fcfc8bf3d42183a3f"
+      "bytes": 22514,
+      "sha256": "89559670e0d67ea2b28773aceec685718a7148d38275e27688eb05c999bcfd41"
     },
     {
       "path": "tests/build-pipeline.ps1",

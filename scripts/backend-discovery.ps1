@@ -49,12 +49,32 @@ function Split-AresWindowsCommandLine([string]$CommandLine) {
   }
   $tokens.ToArray()
 }
+function Test-AresAppServerCommand($Tokens) {
+  # Desktop can put repeatable global -c/--config overrides before the subcommand.
+  for($i=1;$i -lt $Tokens.Count;$i++) {
+    $arg=$Tokens[$i]
+    if($arg -ceq '-c' -or $arg -ceq '--config') {
+      $i++
+      if($i -ge $Tokens.Count){return $false}
+      $override=$Tokens[$i]
+    } elseif($arg.StartsWith('--config=',[StringComparison]::Ordinal)) {
+      $override=$arg.Substring(9)
+    } elseif($arg.StartsWith('-c',[StringComparison]::Ordinal)) {
+      $override=$arg.Substring(2)
+    } else {
+      return $arg -ceq 'app-server'
+    }
+    $split=$override.IndexOf('=')
+    if($split -lt 1 -or $override.StartsWith('-') -or -not $override.Substring(0,$split).Trim()){return $false}
+  }
+  return $false
+}
 function Get-AresProcessRole($Process) {
   if(-not(Test-AresReadableProcess $Process)){return 'unreadable'}
   $tokens=@(Split-AresWindowsCommandLine $Process.CommandLine)
   if($tokens.Count -lt 1 -or $tokens[0] -cne $Process.ExecutablePath){return 'unknown'}
   if([IO.Path]::GetFileName($Process.ExecutablePath) -ieq 'codex.exe') {
-    if($tokens.Count -gt 1 -and $tokens[1] -ceq 'app-server'){return 'app-server'}
+    if(Test-AresAppServerCommand $tokens){return 'app-server'}
     return 'other-native'
   }
   $types=@($tokens | Where-Object {$_ -like '--type=*' -or $_ -eq '--type'})

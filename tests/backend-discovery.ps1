@@ -23,6 +23,17 @@ Check ((Observe @($root,$direct,$exec)).chain.middle -eq $null) 'legacy direct a
 Check (-not(Test-AresOperationalBackendChain (Observe @($root,$direct)).chain '26.1120.6357.0')) '26.1120 direct-child diagnostic cannot qualify for operational acceptance'
 $stock=Clone $backend;$stock.ExecutablePath=$stockPath;$stock.CommandLine='"'+$stockPath+'" app-server'
 Check ((Observe @($root,$middle,$stock,$exec)).kind -eq 'installed-stock') 'installed stock classified independently'
+foreach($argsText in @('-c example=1 app-server --analytics-default-enabled','--config "example=two words" -c another=3 app-server','--config=first=1 -csecond=2 app-server')) {
+  foreach($path in @($candidatePath,$stockPath)) {
+    $b=Process 12 11 $path $argsText 3
+    $kind=if($path -ceq $stockPath){'installed-stock'}else{'candidate'}
+    Check ((Observe @($root,$middle,$b)).kind -ceq $kind) ('global config before '+$kind+' app-server')
+  }
+}
+foreach($argsText in @('-c','-c app-server','-c =value app-server','-c --flag=value app-server','-c "example=app-server" exec','exec -c example=1 app-server','--unrecognized app-server','--config= app-server')) {
+  $b=Process 12 11 $candidatePath $argsText 3
+  Check ((Observe @($root,$middle,$b)).state -eq 'absent') ('reject misplaced subcommand: '+$argsText)
+}
 Check ((Observe @($root,$exec)).state -eq 'absent') 'exec-server is not app-server'
 Check ((Get-AresBackendObservation @($root,$middle,$backend) $desktopPath $candidatePath $stockPath 2).state -eq 'absent') 'other Windows session cannot be selected'
 foreach($case in @('wrong-middle-image','wrong-middle-role','stale-middle','backend-older','other-session','grandchild','wrong-root','quoted-role-value','escaped-role-value','unclosed-quote')) {

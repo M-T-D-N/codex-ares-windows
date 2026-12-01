@@ -6,6 +6,8 @@ The startup regression checks on Windows PowerShell and PowerShell 7 exercised a
 
 The first compiled CLI emitted the new notification over stdio but exported the upstream static schemas. Its local protocol verification failed before startup. Both CLI export commands read compressed archives embedded at compile time. The upstream generator regenerated those archives, the stable fixtures and Python SDK types. Compared with the installed Desktop, each regenerated profile adds the effort notification document and updates exactly three JSON aggregates. The generated Python model accepted the expected payload and associated it with its turn. Four invalid payloads were rejected.
 
+The installed Windows Desktop was also observed launching its app-server with a global configuration argument before the subcommand. The launcher now recognizes this form. On the running stock installation it identified the Desktop process, its NodeService child and that child's app-server. The stock executable matched the SHA-256 below. The standard Windows npm suite passed all 323 tests after the fix. This observation did not start an Ares Desktop session.
+
 ## Final Windows CLI and SDK
 
 The Windows CLI SHA-256 is `ccbd9aff799f0e27a8b7d46eac0709f03db190dcefc83cf83b3f393d03c80881`. The installed Desktop's corresponding executable is `2a1ec3f1dd463fd30224be4c0c67d3fe83d3d863a3d7539ccad366952436d2aa`. The standard public npm test command passed all 323 tests on the local Windows host, with zero skipped or cancelled.
