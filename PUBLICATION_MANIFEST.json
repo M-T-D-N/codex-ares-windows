@@ -9,7 +9,7 @@
   "nativeSourceContentSha256": "e5ddb4cdeb9d70f9153ac58eeb2dd588c92de3eb4b74c2232c61207d72fe62e5",
   "binaryDistribution": false,
   "qualification": "Local Windows evidence for this source includes the locked CLI and four companions, a strict Desktop protocol comparison, startup preflight and three loopback-provider scenarios. See docs/validation.md for the scope of each observation.",
-  "sourceSnapshotSha256": "2d0471de2c82a5830d7942c2ba2821d3c1220baf23a330c9babb18c9a5b9d237",
+  "sourceSnapshotSha256": "6c420e9b4340b7291a8c128e192719597d037200718cb554b6e3e1b7daffd442",
   "sourceSnapshotMethod": "sha256(sorted POSIX path + NUL + file sha256 + LF), excludes publication manifest",
   "files": [
     {
@@ -159,8 +159,8 @@
     },
     {
       "path": "docs/validation.md",
-      "bytes": 41523,
-      "sha256": "01698f41cb49f4e46ed8de12a91a7c233c50384597403478047929cdeade25eb"
+      "bytes": 41606,
+      "sha256": "b5fed91aa8fddd2c3418523143a0458fd661fe627d1fe7441809096cebca7ca2"
     },
     {
       "path": "licenses/Apache-2.0.txt",
