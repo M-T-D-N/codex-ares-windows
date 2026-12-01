@@ -33,7 +33,7 @@ export class ContinuousService{
     if(t.connected||p.step<=t.lastStep)throw new Error('Duplicate owner or generation');
     t.connected=true;t.epoch=p.connectionEpoch;t.touched=now;
     const connection=new AbortController();
-    const close=()=>{connection.abort(new Error('Native connection closed'));t.connected=false;t.touched=this.clock();};
+    const close=()=>{if(connection.signal.aborted)return;connection.abort(new Error('Native connection closed'));t.connected=false;t.touched=this.clock();};
     return {handle:(message,signal)=>this.handle(t,message,AbortSignal.any([connection.signal,signal].filter(Boolean))),
       close};
   }

@@ -59,7 +59,7 @@ function Assert-AresDesktopProtocolIdentity($Root,$Package,$Compat,[string]$Cand
     if($proof.manifestSha256 -cnotmatch '^[a-f0-9]{64}$' -or
       (Get-FileHash -LiteralPath $manifestPath -Algorithm SHA256).Hash.ToLowerInvariant() -cne $proof.manifestSha256){throw 'Local bootstrap manifest changed.'}
     $manifest=Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
-    foreach($required in @('src/launch.mjs','scripts/verify-desktop-protocol.mjs','scripts/check-desktop-protocol.mjs','scripts/verify-native-source.mjs')) {
+    foreach($required in @('src/launch.mjs','scripts/verify-desktop-protocol.mjs','scripts/check-desktop-protocol.mjs','scripts/verify-native-source.mjs','scripts/backend-discovery.ps1')) {
       $entries=@(@($manifest.sidecar)+@($manifest.runtimeDependencies) | Where-Object {$_.path -ceq $required})
       if($entries.Count -ne 1 -or $entries[0].sha256 -cnotmatch '^[a-f0-9]{64}$'){throw 'Bootstrap module inventory is invalid.'}
       $modulePath=Get-AresVerifiedLocalPath $required
@@ -104,25 +104,13 @@ function Get-AresCompletionPath([string]$Root,[string]$InvocationId) {
   }
   return $path
 }
-function Get-AresProcessStartMilliseconds($Value) {
-  if($Value -is [string] -and $Value -match '^/Date\((-?\d+)(?:[+-]\d{4})?\)/$'){return [long]$Matches[1]}
-  return ([datetimeoffset]$Value).ToUnixTimeMilliseconds()
-}
-function Test-AresProcessIdentity($Expected,$Actual) {
-  if(-not $Expected -or -not $Actual -or -not $Expected.CommandLine -or -not $Actual.CommandLine){return $false}
-  try {
-    return $Expected.ProcessId -eq $Actual.ProcessId -and $Expected.ParentProcessId -eq $Actual.ParentProcessId -and
-      $Expected.ExecutablePath -ceq $Actual.ExecutablePath -and $Expected.CommandLine -ceq $Actual.CommandLine -and
-      (Get-AresProcessStartMilliseconds $Expected.CreationDate) -eq (Get-AresProcessStartMilliseconds $Actual.CreationDate)
-  } catch {return $false}
-}
 function Confirm-AresLaunchIdentity($Result,[string]$Root,[string]$NativePath,[string]$DesktopPath) {
   $desktopPid=[uint32]0;$backendPid=[uint32]0
   if(-not [uint32]::TryParse([string]$Result.desktop.ProcessId,[ref]$desktopPid) -or $desktopPid -eq 0 -or
     -not [uint32]::TryParse([string]$Result.backend.ProcessId,[ref]$backendPid) -or $backendPid -eq 0 -or
     $Result.desktop.ExecutablePath -cne $DesktopPath -or $Result.desktop.CommandLine -match ' --type=' -or
-    $Result.backend.ExecutablePath -cne $NativePath -or $Result.backend.ParentProcessId -ne $desktopPid -or
-    $Result.backend.CommandLine -notmatch ' app-server ') {
+    $Result.backend.ExecutablePath -cne $NativePath -or
+    (Get-AresProcessRole $Result.backend) -ne 'app-server') {
     throw 'Packaged launch outcome UNKNOWN: completion does not identify the expected Desktop and candidate backend.'
   }
   $run=[IO.Path]::GetFullPath([string]$Result.runDir)
@@ -132,36 +120,66 @@ function Confirm-AresLaunchIdentity($Result,[string]$Root,[string]$NativePath,[s
     ((Get-Item -LiteralPath $run -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
     throw 'Packaged launch outcome UNKNOWN: completion run directory is outside this candidate.'
   }
-  $runReceipt=Get-Content -LiteralPath (Join-Path $run 'run.json') -Raw | ConvertFrom-Json
-  $recordedDesktop=@($runReceipt.processIdentities | Where-Object {$_.ProcessId -eq $desktopPid}) | Select-Object -First 1
-  if(-not (Test-AresProcessIdentity $recordedDesktop $Result.desktop) -or
+  $currentPath=Join-Path $owner 'current-run.json'
+  if((Get-Item -LiteralPath $currentPath -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Current run pointer must not be redirected.'}
+  $current=Get-Content -LiteralPath $currentPath -Raw | ConvertFrom-Json
+  $files=Resolve-AresCurrentRunFiles $owner $current
+  $runReceipt=Get-Content -LiteralPath $files.receiptPath -Raw | ConvertFrom-Json
+  $state=Get-Content -LiteralPath $files.statusPath -Raw | ConvertFrom-Json
+  if($files.runDir -cne $run -or -not(Test-AresRunStateBinding $runReceipt $state $files.statusPath $current) -or
+    $runReceipt.status -eq 'stopped' -or $runReceipt.invocationId -cnotmatch '^[a-f0-9]{32}$' -or
+    ([datetimeoffset]$runReceipt.startedAt) -gt [datetimeoffset]::UtcNow.AddSeconds(5)) {
+    throw 'Packaged launch outcome UNKNOWN: run receipt is not the current active invocation.'
+  }
+  $recordedDesktops=@($runReceipt.processIdentities | Where-Object {$_.ProcessId -eq $desktopPid})
+  $recordedDesktop=$recordedDesktops | Select-Object -First 1
+  if($recordedDesktops.Count -ne 1 -or -not (Test-AresProcessIdentity $recordedDesktop $Result.desktop) -or
     [IO.Path]::GetFullPath([string]$runReceipt.manifestPath) -cne (Join-Path $owner 'bundle\candidate.json') -or
     $runReceipt.desktop.pid -ne $desktopPid) {
     throw 'Packaged launch outcome UNKNOWN: completion does not match its candidate run receipt.'
   }
-  $recordedLauncher=@($runReceipt.processIdentities | Where-Object {$_.ProcessId -eq $runReceipt.supervisor.pid}) | Select-Object -First 1
-  if(-not $recordedLauncher -or $Result.desktop.ParentProcessId -ne $recordedLauncher.ProcessId -or
+  $recordedLaunchers=@($runReceipt.processIdentities | Where-Object {$_.ProcessId -eq $runReceipt.supervisor.pid})
+  $recordedLauncher=$recordedLaunchers | Select-Object -First 1
+  if($recordedLaunchers.Count -ne 1 -or $Result.desktop.ParentProcessId -ne $recordedLauncher.ProcessId -or
     [IO.Path]::GetFullPath([string]$runReceipt.supervisor.argv[1]) -cne (Join-Path $owner 'src\launch.mjs') -or
     ($Result.status -eq 'candidate_backend_verified' -and $runReceipt.invocationId -cne $Result.invocationId)) {
     throw 'Packaged launch outcome UNKNOWN: run does not identify this launcher and invocation.'
   }
   $liveLauncher=Get-CimInstance Win32_Process -Filter "ProcessId = $($recordedLauncher.ProcessId)" -ErrorAction Stop
-  if(-not (Test-AresProcessIdentity $recordedLauncher $liveLauncher)) {throw 'Packaged launch outcome UNKNOWN: launcher identity changed.'}
-  $desktop=Get-CimInstance Win32_Process -Filter "ProcessId = $desktopPid" -ErrorAction Stop
-  $backend=Get-CimInstance Win32_Process -Filter "ProcessId = $backendPid" -ErrorAction Stop
-  if(-not (Test-AresProcessIdentity $Result.desktop $desktop) -or -not (Test-AresProcessIdentity $Result.backend $backend)) {
+  if(-not (Test-AresProcessIdentity $recordedLauncher $liveLauncher) -or
+    $null -eq $liveLauncher.SessionId -or $liveLauncher.SessionId -ne $Result.desktop.SessionId -or
+    (Get-AresProcessStartMilliseconds $liveLauncher.CreationDate) -gt (Get-AresProcessStartMilliseconds $Result.desktop.CreationDate)) {
+    throw 'Packaged launch outcome UNKNOWN: launcher identity changed.'
+  }
+  $manifest=Get-Content -LiteralPath (Join-Path $owner 'bundle/candidate.json') -Raw | ConvertFrom-Json
+  $binding=Get-Content -LiteralPath $runReceipt.bindingPath -Raw | ConvertFrom-Json
+  $registered=@(Get-AppxPackage -Name OpenAI.Codex -ErrorAction Stop)
+  if($registered.Count -ne 1 -or $binding.packageVersion -cne $registered[0].Version.ToString() -or
+    [IO.Path]::GetFullPath((Join-Path $registered[0].InstallLocation 'app/ChatGPT.exe')) -cne $DesktopPath){
+    throw 'Packaged launch outcome UNKNOWN: receipt does not bind the current registered Desktop version.'
+  }
+  $observed=Read-AresBackendObservation $DesktopPath $NativePath ''
+  $expected=[pscustomobject]@{desktop=$Result.desktop;middle=$Result.middle;backend=$Result.backend;kind='candidate'}
+  if($observed.state -ne 'matched' -or $observed.kind -ne 'candidate' -or
+    -not(Test-AresBackendChainIdentity $expected $observed.chain) -or
+    -not(Test-AresOperationalBackendChain $observed.chain $registered[0].Version.ToString())) {
     throw 'Packaged launch outcome UNKNOWN: recorded Desktop/backend identities do not match live processes. No retry was attempted.'
+  }
+  Assert-AresChainHashes $observed.chain $binding.desktop.sha256 $manifest.native.sha256
+  $again=Read-AresBackendObservation $DesktopPath $NativePath ''
+  if($again.state -ne 'matched' -or -not(Test-AresBackendChainIdentity $observed.chain $again.chain)) {
+    throw 'Packaged launch outcome UNKNOWN: Desktop/backend chain changed during identity recheck.'
   }
 }
 function Write-AresLaunchCompletion([string]$Root,[string]$InvocationId,
   [ValidateSet('candidate_backend_verified','candidate_already_running','failed','unknown')][string]$Status,[string]$Message,$Desktop,$Backend,[string]$RunDir,
-  [string]$ExpectedNativePath,[string]$ExpectedDesktopPath) {
+  [string]$ExpectedNativePath,[string]$ExpectedDesktopPath,$Middle) {
   if(-not $InvocationId){return}
   $path=Get-AresCompletionPath $Root $InvocationId
   $result=[ordered]@{schema=1;invocationId=$InvocationId;status=$Status;message=$Message;
     completedAt=[datetimeoffset]::UtcNow.ToString('o')}
   if($Status -in @('candidate_backend_verified','candidate_already_running')) {
-    $result.desktop=$Desktop;$result.backend=$Backend;$result.runDir=$RunDir
+    $result.desktop=$Desktop;$result.backend=$Backend;$result.middle=$Middle;$result.runDir=$RunDir
     if(-not $ExpectedNativePath -or -not $ExpectedDesktopPath){throw 'Packaged launch outcome UNKNOWN: expected executable identities are required before success publication.'}
     # The packaged child holds the start mutex here; the outer parent checks again.
     Confirm-AresLaunchIdentity ([pscustomobject]$result) $Root $ExpectedNativePath $ExpectedDesktopPath
@@ -230,6 +248,7 @@ $candidateManifest=Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Jso
 $candidateManifest.native.path=[IO.Path]::GetFullPath((Join-Path $repoRoot $candidateManifest.native.path))
 $node=Resolve-AresNodePath $NodePath ([bool]$PackagedLaunch)
 Assert-AresDesktopProtocolIdentity $repoRoot $package $compat $candidateManifest.native.path $node
+. (Join-Path $PSScriptRoot 'backend-discovery.ps1')
 # The registered MSIX Desktop needs package identity. Direct EXE launch loses it.
 # Keep this context within the Ares process tree; do not change installation or user settings.
 if(-not $PreflightOnly -and -not $PackagedLaunch) {
@@ -288,22 +307,20 @@ if($PackagedLaunch) {
   $mutexName=Get-AresStartMutexName ([Security.Principal.WindowsIdentity]::GetCurrent().User.Value) $package.PackageFamilyName
   $startMutex=Enter-AresStartMutex $mutexName
 }
-$existing=@(Get-CimInstance Win32_Process -Filter "Name = 'ChatGPT.exe'" | Where-Object {$_.CommandLine -notmatch ' --type='})
+$existing=@(Get-CimInstance Win32_Process -Filter "Name = 'ChatGPT.exe'" -OperationTimeoutSec 5 -ErrorAction Stop | Where-Object {$_.CommandLine -notmatch ' --type='})
 if($existing.Count -gt 0) {
-  $backend=@(Get-CimInstance Win32_Process -Filter "Name = 'codex.exe'" | Where-Object {
-    $_.ParentProcessId -in $existing.ProcessId -and $_.ExecutablePath -ceq $candidateManifest.native.path -and $_.CommandLine -match ' app-server '
-  })
-  if($backend.Count -gt 0) {
+  $observation=Read-AresBackendObservation $desktopPath $candidateManifest.native.path (Join-Path $package.InstallLocation 'app/resources/codex.exe')
+  if($observation.state -eq 'matched' -and $observation.kind -eq 'candidate') {
     if($ContextTraceThreadId){throw 'Context diagnostics are selected at startup. Quit Codex normally first. The running app was not changed.'}
     $current=Get-Content -LiteralPath (Join-Path $repoRoot 'current-run.json') -Raw | ConvertFrom-Json
     $activeRun=[IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($current.receiptPath))
-    $activeBackend=$backend[0] | Select-Object ProcessId,ParentProcessId,CreationDate,ExecutablePath,CommandLine
-    $activeDesktop=$existing | Where-Object {$_.ProcessId -eq $activeBackend.ParentProcessId} |
-      Select-Object -First 1 ProcessId,ParentProcessId,CreationDate,ExecutablePath,CommandLine
-    Confirm-AresLaunchIdentity ([pscustomobject]@{desktop=$activeDesktop;backend=$activeBackend;runDir=$activeRun}) $repoRoot $candidateManifest.native.path $desktopPath
+    $activeBackend=$observation.chain.backend
+    $activeDesktop=$observation.chain.desktop
+    $activeMiddle=$observation.chain.middle
+    Confirm-AresLaunchIdentity ([pscustomobject]@{desktop=$activeDesktop;middle=$activeMiddle;backend=$activeBackend;runDir=$activeRun}) $repoRoot $candidateManifest.native.path $desktopPath
     $activationAttempted=$true # Opening the existing app is also an execution request.
     Start-Process -FilePath $desktopPath
-    Write-AresLaunchCompletion $repoRoot $InvocationId 'candidate_already_running' 'This candidate is already running. Opened its existing window.' $activeDesktop $activeBackend $activeRun -ExpectedNativePath $candidateManifest.native.path -ExpectedDesktopPath $desktopPath
+    Write-AresLaunchCompletion $repoRoot $InvocationId 'candidate_already_running' 'This candidate is already running. Opened its existing window.' $activeDesktop $activeBackend $activeRun -ExpectedNativePath $candidateManifest.native.path -ExpectedDesktopPath $desktopPath -Middle $activeMiddle
     Write-Output 'This candidate is already running. Opened its existing window.'
     return
   }
@@ -321,7 +338,7 @@ $launch=[ordered]@{startedAt=[DateTime]::UtcNow.ToString('o');status='starting';
   stdout=$stdout;stderr=$stderr;bindingPath=$bindingPath;trial=$false;persistentUntilDesktopExit=$true}
 $launchPath=Join-Path $repoRoot 'activation-launch.json'
 $launch | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $launchPath -Encoding utf8
-$observedBackendIdentity=$null
+$observedBackendChain=$null
 $deadline=(Get-Date).AddSeconds(40)
 do {
   Start-Sleep -Seconds 1
@@ -332,23 +349,28 @@ do {
     throw "Candidate start outcome UNKNOWN: the supervisor exited before verification and a Desktop may remain. Inspect current processes, $stderr and $run\run.json before any retry. No retry was attempted."
   }
   $receiptPath=Join-Path $run 'run.json'
-  if(-not(Test-Path -LiteralPath $receiptPath)){continue}
-  try {$receipt=Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json} catch {continue}
-  $backend=@(Get-CimInstance Win32_Process -Filter "ParentProcessId = $($receipt.desktop.pid) AND Name = 'codex.exe'" | Where-Object {
-    $_.ExecutablePath -ceq $candidateManifest.native.path -and $_.CommandLine -match ' app-server '
-  } | Select-Object ProcessId,ParentProcessId,CreationDate,ExecutablePath,CommandLine)
-  if($backend.Count -eq 1) {
-    if(-not (Test-AresProcessIdentity $observedBackendIdentity $backend[0])) {
-      $observedBackendIdentity=$backend[0]
+  if(-not(Test-Path -LiteralPath $receiptPath)){$observedBackendChain=$null;continue}
+  try {$receipt=Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json} catch {$observedBackendChain=$null;continue}
+  $observation=Read-AresBackendObservation $desktopPath $candidateManifest.native.path (Join-Path $package.InstallLocation 'app/resources/codex.exe')
+  if($observation.state -eq 'matched' -and $observation.kind -eq 'candidate' -and $observation.chain.desktop.ProcessId -eq $receipt.desktop.pid) {
+    if(-not (Test-AresBackendChainIdentity $observedBackendChain $observation.chain)) {
+      $observedBackendChain=$observation.chain
       continue
     }
-    $launch.status='candidate_backend_verified';$launch.verifiedAt=[DateTime]::UtcNow.ToString('o');$launch.backend=$backend
-    $launch.desktop=Get-CimInstance Win32_Process -Filter "ProcessId = $($receipt.desktop.pid)" | Select-Object ProcessId,ParentProcessId,CreationDate,ExecutablePath,CommandLine
+    $chain=$observation.chain
+    try {
+      Write-AresLaunchCompletion $repoRoot $InvocationId 'candidate_backend_verified' "Ares candidate backend verified. Run: $run" $chain.desktop $chain.backend $run -ExpectedNativePath $candidateManifest.native.path -ExpectedDesktopPath $desktopPath -Middle $chain.middle
+    } catch {
+      $launch.status='backend_not_verified'
+      $launch | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $launchPath -Encoding utf8
+      throw
+    }
+    $launch.status='candidate_backend_verified';$launch.verifiedAt=[DateTime]::UtcNow.ToString('o')
+    $launch.desktop=$chain.desktop;$launch.middle=$chain.middle;$launch.backend=$chain.backend
     $launch | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $launchPath -Encoding utf8
-    Write-AresLaunchCompletion $repoRoot $InvocationId 'candidate_backend_verified' "Ares candidate backend verified. Run: $run" $launch.desktop $backend[0] $run -ExpectedNativePath $candidateManifest.native.path -ExpectedDesktopPath $desktopPath
     Write-Output "Ares candidate backend verified. Run: $run"
     return
-  }
+  } else {$observedBackendChain=$null}
 } while((Get-Date) -lt $deadline)
 $launch.status='backend_not_verified'
 $launch | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $launchPath -Encoding utf8

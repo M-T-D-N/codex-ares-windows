@@ -1,6 +1,12 @@
-# How Ares controls reasoning
+# How Ares selects effort
 
-Current source:0.167.0-alpha.4.1 / Desktop26.1106.6628.0. Public restoration/regressions and private same-native automatic-restart/permission checks passed in their separate scopes; [validation](validation.md) records the boundaries. This does not establish public-layout GUI/provider or fresh-PC acceptance.
+On 0.171 the authenticated loopback evaluator reads the default provider and paginated model catalog. The picker offers each supported alias only when its base model and the Luna High evaluator are available. Selection checks again. The turn's capability binds its control messages to the launch and service/controller generation. If the user changes effort or the accepted input or task changes while a decision is pending, the controller rechecks ownership before applying it.
+
+For a live Desktop status, the launcher correlates package, session, executable and process ancestry with the current run files. The local proof records the matched executable and schema exports. [Compatibility](compatibility.md) · [Validation](validation.md)
+
+## Historical 0.167 design
+
+Historical source: 0.167.0-alpha.4.1 / Desktop26.1106.6628.0. Public restoration/regressions and private same-native automatic-restart/permission checks passed in their separate scopes; [validation](validation.md) records the boundaries. This does not establish public-layout GUI/provider or fresh-PC acceptance.
 
 ## Ares launch prerequisites
 

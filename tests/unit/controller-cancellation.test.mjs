@@ -31,7 +31,7 @@ test('native disconnect aborts pending work without recording a controller failu
     started=true;
     signal.addEventListener('abort',()=>{aborted=true;reject(signal.reason);},{once:true});
   }));
-  socket.write(frame({threadId:'synthetic-thread',turnId:'synthetic-turn'}));
+  socket.write(frame({type:'checkpoint',threadId:'synthetic-thread',turnId:'synthetic-turn'}));
   await until(()=>started);
   socket.destroy();
   await until(()=>aborted&&events.some(e=>e.type==='controller_cancelled'));
@@ -44,7 +44,7 @@ test('a genuine typed handler failure keeps its category and error response',asy
   const {socket,events}=await connection(t,()=>Promise.reject(Object.assign(
     new Error('private error body must not be logged'),{category:'evaluator_transport'})));
   const received=once(socket,'data');
-  socket.write(frame({threadId:'synthetic-thread',turnId:'synthetic-turn'}));
+  socket.write(frame({type:'checkpoint',threadId:'synthetic-thread',turnId:'synthetic-turn'}));
   const [data]=await received;
   assert.equal(JSON.parse(data.subarray(4)).type,'error');
   assert.equal(events.find(e=>e.type==='controller_error').category,'evaluator_transport');
@@ -66,7 +66,7 @@ test('untrusted category text is excluded from controller events',async t=>{
   const {socket,events}=await connection(t,()=>Promise.reject(Object.assign(
     new Error('private'),{category:'private error with arbitrary text'})));
   const received=once(socket,'data');
-  socket.write(frame({threadId:'synthetic-thread',turnId:'synthetic-turn'}));
+  socket.write(frame({type:'checkpoint',threadId:'synthetic-thread',turnId:'synthetic-turn'}));
   await received;
   assert.equal(events.find(e=>e.type==='controller_error').category,'protocol_or_evaluator_failure');
 });
@@ -76,7 +76,7 @@ test('an independent failure racing native disconnect is not hidden as cancellat
   const {socket,events}=await connection(t,(_p,receivedSignal)=>{
     signal=receivedSignal;return new Promise((_resolve,reject)=>{rejectWork=reject;});
   });
-  socket.write(frame({threadId:'synthetic-thread',turnId:'synthetic-turn'}));
+  socket.write(frame({type:'checkpoint',threadId:'synthetic-thread',turnId:'synthetic-turn'}));
   await until(()=>rejectWork);
   socket.destroy();await until(()=>signal.aborted);
   rejectWork(Object.assign(new Error('independent failure'),{category:'evaluator_transport'}));

@@ -5,7 +5,7 @@ import {resolve,join,relative,sep} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {parseArgs} from 'node:util';
 import {execFileSync} from 'node:child_process';
-import {compareProfile,schemaFiles} from './check-desktop-protocol.mjs';
+import {compareExportProfile,schemaFiles} from './check-desktop-protocol.mjs';
 import {verifyNativeSource,sha,readJson} from './verify-native-source.mjs';
 const bindingName='bundle/protocol-binding.json';
 const exists=async p=>{try{await access(p);return true;}catch(e){if(e.code==='ENOENT')return false;throw e;}};
@@ -37,6 +37,16 @@ async function fixedInputs(root,desktopNative,packageVersion){
   assert.deepEqual(lock.desktop.protocolSourceReview,expected,'Protocol source review mismatch');
   protocolSourceReview=expected;
  }
+ const comparisonMode=lock.desktop.schemaComparison??reference.schemaComparison??'ares-additive-0.167';
+ if(comparisonMode==='ares-effort-notification-0.171'){
+  assert.equal(lock.nativeVersion,'codex-cli 0.171.0-alpha.13.2','Unreviewed effort-notification native version');
+  assert.equal(packageVersion,'26.1120.6357.0','Unreviewed effort-notification Desktop package');
+  assert(['exact-byte-identical','ares-effort-notification-0.171'].includes(reference.schemaComparison),'Unreviewed 0.171 historical comparison');
+  if(reference.schemaComparison==='exact-byte-identical'){
+   assert(protocolSourceReview,'New 0.171 notification requires an exact successor source review');
+   for(const name of ['stable','experimental'])assert.deepEqual(reference.profiles[name].candidate.files,reference.profiles[name].desktop.files,'Historical exact reference inventories differ');
+  }
+ }
  assert.equal(reference.candidateNative.version,lock.nativeVersion,'Pinned version mismatch');
  assert.equal(manifest.nativeSourceIdentitySha256,lock.sourcePreparation.sourceContentSha256,'Bundle source mismatch');
  assert.equal(manifest.nativeUpstreamCommit,lock.commit,'Bundle upstream mismatch');
@@ -46,17 +56,21 @@ async function fixedInputs(root,desktopNative,packageVersion){
  const candidateHash=sha(await readFile(candidateNative)),desktopHash=sha(await readFile(desktopNative));
  assert.equal(candidateHash,manifest.native.sha256,'Bundled candidate bytes changed');
  assert.equal(desktopHash,reference.desktopNative.sha256,'Desktop native hash mismatch');
- return {lock,reference,historicalReference,protocolSourceReview,candidateNative,candidateHash,desktopHash,lockSha256:sha(await readFile(lockPath)),manifestSha256:sha(await readFile(manifestPath))};
+ return {lock,reference,historicalReference,protocolSourceReview,comparisonMode,candidateNative,candidateHash,desktopHash,lockSha256:sha(await readFile(lockPath)),manifestSha256:sha(await readFile(manifestPath))};
 }
-async function checkExports(directory,reference){
+async function checkExports(directory,{reference,comparisonMode}){
  const profiles={};
  for(const name of ['stable','experimental']){
   const desktop=await schemaFiles(join(directory,'schema-desktop-'+name)),candidate=await schemaFiles(join(directory,'schema-candidate-'+name));
   // Exact inventories reject partial exports and unreviewed Ares extension shapes.
   assert.deepEqual(desktop.inventory,reference.profiles[name].desktop.files,'Desktop export differs from pinned inventory: '+name);
-  const compared=compareProfile(desktop.files,candidate.files);
-  assert.deepEqual(candidate.inventory,reference.profiles[name].candidate.files,'Candidate export differs from pinned source contract: '+name);
-  profiles[name]={...compared,desktop:{sha256:desktop.sha256,files:desktop.inventory},candidate:{sha256:candidate.sha256,files:candidate.inventory}};
+  const compared=compareExportProfile(desktop,candidate,{comparisonMode,profile:name});
+  // A reviewed .171 successor is compared to immutable measured Desktop bytes.
+  // Its first new candidate inventory is recorded only after the strict one-event
+  // comparison succeeds; a pre-existing final reference additionally pins it.
+  if(!(comparisonMode==='ares-effort-notification-0.171'&&reference.schemaComparison==='exact-byte-identical'))
+    assert.deepEqual(candidate.inventory,reference.profiles[name].candidate.files,'Candidate export differs from pinned source contract: '+name);
+  profiles[name]=compared;
  }
  return profiles;
 }
@@ -72,9 +86,10 @@ export async function verifyLocalProtocol({root,desktopNative,packageVersion}){
  for(const [key,value]of Object.entries({lockSha256:input.lockSha256,manifestSha256:input.manifestSha256,upstream:input.lock.commit,sourceIdentity:input.lock.sourcePreparation.sourceContentSha256,patchSha256:input.lock.patch.sha256,packageVersion}))assert.equal(proof[key],value,'Local proof identity mismatch: '+key);
  assert.deepEqual(proof.historicalReference,input.historicalReference,'Historical reference identity mismatch');
  assert.deepEqual(proof.protocolSourceReview,input.protocolSourceReview,'Local proof source review mismatch');
+ assert.equal(proof.schemaComparison??input.reference.schemaComparison??'ares-additive-0.167',input.comparisonMode,'Local proof comparison mode mismatch');
  assert.deepEqual(proof.candidateNative,{sha256:input.candidateHash,version:input.lock.nativeVersion});
  assert.deepEqual(proof.desktopNative,{sha256:input.desktopHash,version:input.reference.desktopNative.version});
- assert.deepEqual(await checkExports(resolve(proofPath,'..'),input.reference),proof.profiles,'Export evidence changed');
+ assert.deepEqual(await checkExports(resolve(proofPath,'..'),input),proof.profiles,'Export evidence changed');
  return {status:proof.status,localProof:binding.path,candidateSha256:input.candidateHash,profiles:Object.fromEntries(Object.entries(proof.profiles).map(([n,p])=>[n,p.checked])),guiAcceptance:'NOT_RUN',modelCalls:0};
 }
 export async function validateLocalProtocol({root,source,desktopNative,packageVersion,run=runNative}){
@@ -95,11 +110,11 @@ export async function validateLocalProtocol({root,source,desktopNative,packageVe
    const dest=join(directory,'schema-'+name+'-'+profile);
    await run(file,['app-server','generate-json-schema','--out',dest,...(profile==='experimental'?['--experimental']:[])]);
   }
-  const profiles=await checkExports(directory,input.reference);
+  const profiles=await checkExports(directory,input);
   assert.deepEqual(await verifyNativeSource(root,source),sourceProof,'Source changed during verification');
   const after=await fixedInputs(root,desktopNative,packageVersion);
   for(const key of ['candidateHash','desktopHash','lockSha256','manifestSha256'])assert.equal(after[key],input[key],'Input changed during verification: '+key);
-  const proof={schema:2,historicalReference:input.historicalReference,protocolSourceReview:input.protocolSourceReview,status:'static_text_contract_checked',lockSha256:input.lockSha256,manifestSha256:input.manifestSha256,upstream:input.lock.commit,sourceIdentity:sourceProof.identity,patchSha256:input.lock.patch.sha256,packageVersion,
+  const proof={schema:2,schemaComparison:input.comparisonMode,historicalReference:input.historicalReference,protocolSourceReview:input.protocolSourceReview,status:'static_text_contract_checked',lockSha256:input.lockSha256,manifestSha256:input.manifestSha256,upstream:input.lock.commit,sourceIdentity:sourceProof.identity,patchSha256:input.lock.patch.sha256,packageVersion,
    candidateNative:{sha256:input.candidateHash,version:input.lock.nativeVersion},desktopNative:{sha256:input.desktopHash,version:input.reference.desktopNative.version},profiles,
    limitations:['Static file contracts only; current-user registration is checked separately by start.ps1.','Source provenance uses the verified bundle manifest and full prepared source; it is not reproducible-binary or signed-build attestation.','No Desktop activation or provider acceptance.'],guiAcceptance:'NOT_RUN',modelCalls:0};
   const bytes=JSON.stringify(proof,null,2)+'\n';await writeFile(join(directory,'proof.json'),bytes,{flag:'wx'});

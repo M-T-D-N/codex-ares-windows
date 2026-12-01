@@ -21,3 +21,5 @@ export function assertSameSelection(checkpoint, selected) {
   if (next.alias !== selected.alias || next.model !== selected.model || next.route !== selected.route)
     throw new Error('Native selection changed within a controller connection');
 }
+
+export const baseModels = Object.freeze([...new Set(Object.values(selections).map(([model]) => model))]);

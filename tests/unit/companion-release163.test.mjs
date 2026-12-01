@@ -103,6 +103,15 @@ test('exact 0.167.0-alpha.3.2 requires four matching companions',()=>{
 });
 
 // Exact current release; adjacent unknown releases remain outside the service allowance.
+test('preliminary 0.171.0-alpha.13.2 admits only four same-release companions',()=>{
+  const release='0.171.0-alpha.13.2';
+  validateCompanionRelease(fixture(release,true));
+  assert.throws(()=>validateCompanionRelease(fixture(release)),/release combination/);
+  for(const adjacent of ['0.171.0-alpha.13.1','0.171.0-alpha.13.3','0.171.0'])
+    assert.throws(()=>validateCompanionRelease(fixture(adjacent,true)),/release combination/);
+  const mixed=fixture(release,true);mixed.companions[3].sourceRelease='0.167.0-alpha.4.1';
+  assert.throws(()=>validateCompanionRelease(mixed),/release combination/);
+});
 test('exact 0.167.0-alpha.4.1 requires all four same-source companions',()=>{
   validateCompanionRelease(fixture('0.167.0-alpha.4.1',true));
   assert.throws(()=>validateCompanionRelease(fixture('0.167.0-alpha.4.1')),/release combination/);

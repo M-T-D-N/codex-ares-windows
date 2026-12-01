@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {resolveSelection, assertSameSelection} from '../../src/selection/selection.mjs';
 import {startServices} from '../../src/selection/services.mjs';
+import {syntheticCatalog} from '../synthetic-catalog.mjs';
+import {randomUUID} from 'node:crypto';
 const checkpoint=(alias,model,route='luna-continuous-1')=>({selectionAlias:alias,model,route,project:{rootUser:true}});
 test('only the four explicit Ares selections enroll in Luna',()=>{
   for(const [alias,model] of [['Astra-Jev','gpt-6-astra'],['Sol-Jev','gpt-6-sol'],['Sol 6.1-Ares','gpt-6.1-sol'],['Sol61-Ares','gpt-6.1-sol'],['Terra 6.1-Ares','gpt-6.1-terra']]){
@@ -34,9 +36,10 @@ test('connection cannot switch model or route',()=>{
   assert.throws(()=>assertSameSelection(checkpoint('Terra 6.1-Ares','gpt-6.1-terra'),selected));
   assert.throws(()=>assertSameSelection(checkpoint('Astra-Jev-Main','gpt-6-astra','jev-main-1'),selected));
 });
-test('startup has no Jev service and needs no provider key or model call',async()=>{
+test('startup retains no Jev service or model turn after synthetic capability discovery',async t=>{
+  syntheticCatalog(t);
   const events=[];
-  const service=await startServices({binary:'not-started.exe',evaluatorCwd:process.cwd(),token:'test-token'.repeat(4),record:e=>events.push(e),configRevision:'retirement-test'});
+  const service=await startServices({binary:'not-started.exe',evaluatorCwd:process.cwd(),token:'test-token'.repeat(4),launchId:randomUUID(),record:e=>events.push(e),configRevision:'retirement-test'});
   try{
     const state=service.status();
     assert.equal(state.luna.decisionSource,'llm/luna');

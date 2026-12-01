@@ -38,8 +38,8 @@ test('extracted bridge authenticates before controller creation and rejects dupl
   try{
     const bad=await client();assert.equal((await exchange(bad,{type:'authenticate',token:'b'.repeat(48)})).type,'error');assert.equal(created,0);
     const a=await client();assert.equal((await exchange(a,{type:'authenticate',token})).type,'authenticated');
-    assert.equal((await exchange(a,{threadId:'a',turnId:'turn'})).effort,'high');
-    const dup=await client();await exchange(dup,{type:'authenticate',token});assert.equal((await exchange(dup,{threadId:'a',turnId:'turn'})).type,'error');assert.equal(created,1);
+    assert.equal((await exchange(a,{type:'checkpoint',threadId:'a',turnId:'turn'})).effort,'high');
+    const dup=await client();await exchange(dup,{type:'authenticate',token});assert.equal((await exchange(dup,{type:'checkpoint',threadId:'a',turnId:'turn'})).type,'error');assert.equal(created,1);
   }finally{for(const s of sockets)s.destroy();await bridge.stop();}
   let timer;try{await Promise.race([controllerClosed,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Controller cleanup not observed')),1000);})]);}finally{clearTimeout(timer);}
   assert.equal(closed,1);
@@ -114,7 +114,7 @@ function bundleFixture(t,{writeRecord=true,missingBinary=null}={}){
     writeFileSync(join(dir,'patches/codex/upstream.lock.json'),JSON.stringify(lock));
     const names=['codex.exe',...companions],bytes=name=>'synthetic bytes, never executed: '+name;
     for(const name of names)if(name!==missingBinary)writeFileSync(join(dir,'target/debug',name),bytes(name));
-    for(const name of ['start.ps1','status.ps1','verify-desktop-protocol.mjs','check-desktop-protocol.mjs'])writeFileSync(join(dir,'scripts',name),'fixture');
+    for(const name of ['start.ps1','status.ps1','backend-discovery.ps1','verify-desktop-protocol.mjs','check-desktop-protocol.mjs'])writeFileSync(join(dir,'scripts',name),'fixture');
     writeFileSync(join(dir,'package-lock.json'),'{}');writeFileSync(join(dir,'src/fixture.mjs'),'//fixture');writeFileSync(join(dir,'node_modules/gpt-tokenizer/package.json'),'{}');
     const record={schema:1,status:'built',exitCode:0,sourceVerifiedAfterBuild:true,source:join(dir,'source'),target:join(dir,'target'),
       lockSha256:sha(readFileSync(join(dir,'patches/codex/upstream.lock.json'))),sourceIdentity:lock.sourcePreparation.sourceContentSha256,

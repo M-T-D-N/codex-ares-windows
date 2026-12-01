@@ -2,12 +2,14 @@ import {ContinuousService} from '../luna/continuous.mjs';
 import {LunaAppServer} from '../luna/app-server.mjs';
 import {PilotBridge} from '../common/bridge.mjs';
 import {resolveSelection, assertSameSelection} from './selection.mjs';
+import {ServiceCapability} from './capability.mjs';
 
-export async function startServices({binary,evaluatorCwd,token,record,configRevision,env=process.env}) {
+export async function startServices({binary,evaluatorCwd,token,launchId,record,configRevision,env=process.env}) {
   const lunaEvaluator=new LunaAppServer({binary,cwd:evaluatorCwd,record,env});
   const luna=new ContinuousService({evaluator:lunaEvaluator,record,configRevision});
+  const capability=new ServiceCapability(lunaEvaluator,launchId);
   const selections=new Map();
-  const bridge=new PilotBridge({tcp:{host:'127.0.0.1',port:0,token},record,
+  const bridge=new PilotBridge({tcp:{host:'127.0.0.1',port:0,token},record,capability,
     controllerForCheckpoint:async p=>{
       const selected=resolveSelection(p),route=selected.route,service=luna;
       const controller=service.controller(p);
@@ -19,7 +21,13 @@ export async function startServices({binary,evaluatorCwd,token,record,configRevi
         return controller.handle(frame,signal);
       }};
     }});
-  await bridge.start();
+  try {
+    await bridge.start();
+    await capability.refresh();
+  } catch (error) {
+    try { await bridge.stop(); } finally { await luna.close(); }
+    throw error;
+  }
   const status=()=>{
     const lunaState=luna.status(),active=new Set();
     for(const state of [lunaState])state.targets=state.targets.map(target=>{
