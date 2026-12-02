@@ -95,7 +95,8 @@ function bundleFixture(t,{writeRecord=true,missingBinary=null}={}){
   mkdirSync(process.env.ARES_TEST_TEMP,{recursive:true});
   const dir=mkdtempSync(join(process.env.ARES_TEST_TEMP,'bundle-models-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
-    for(const sub of ['scripts','src/common','patches/codex','node_modules/gpt-tokenizer','target/debug','source/codex-rs'])mkdirSync(join(dir,sub),{recursive:true});
+    for(const sub of ['scripts','src/common','src/selection','patches/codex','node_modules/gpt-tokenizer','target/debug','source/codex-rs'])mkdirSync(join(dir,sub),{recursive:true});
+    copyFileSync(join(root,'src/selection/selection.mjs'),join(dir,'src/selection/selection.mjs'));
     copyFileSync(join(root,'scripts/bundle.mjs'),join(dir,'scripts/bundle.mjs'));
     for(const name of ['storage-roots.mjs','environment.mjs'])copyFileSync(join(root,'src/common',name),join(dir,'src/common',name));
     copyFileSync(join(root,'scripts/verify-native-source.mjs'),join(dir,'scripts/verify-native-source.mjs'));
@@ -110,7 +111,7 @@ function bundleFixture(t,{writeRecord=true,missingBinary=null}={}){
       sourcePreparation:{sourceContentSha256:sha('codex-rs/Cargo.lock\0'+sha(cargoLock)+'\n'),nativeFileCount:1},
       build:{rustcVersion:'rustc fixture',cargoVersion:'cargo fixture',target:'x86_64-pc-windows-msvc',profile:'dev',jobs:2,cargoIncremental:'0',cargoLockSha256:sha(cargoLock)},
       companions:companions.map(name=>({name})),
-      runtimeSourceFiles:['src/common/environment.mjs','src/common/storage-roots.mjs','src/fixture.mjs']};
+      runtimeSourceFiles:['src/common/environment.mjs','src/common/storage-roots.mjs','src/fixture.mjs','src/selection/selection.mjs']};
     writeFileSync(join(dir,'patches/codex/upstream.lock.json'),JSON.stringify(lock));
     const names=['codex.exe',...companions],bytes=name=>'synthetic bytes, never executed: '+name;
     for(const name of names)if(name!==missingBinary)writeFileSync(join(dir,'target/debug',name),bytes(name));
@@ -128,10 +129,10 @@ function bundleFixture(t,{writeRecord=true,missingBinary=null}={}){
     return {dir,lock,record,recordPath,saveRecord,run};
 }
 
-test('bundle metadata retains all four Main models, binds five build hashes and refuses overwriting a bundle',t=>{
+test('bundle metadata retains the three current Main models, binds five build hashes and refuses overwriting a bundle',t=>{
     const f=bundleFixture(t),built=f.run();assert.equal(built.status,0,built.stderr);
     const manifest=readFileSync(join(f.dir,'bundle/candidate.json'),'utf8');
-    assert.deepEqual(JSON.parse(manifest).supportedMainModels,['gpt-6-astra','gpt-6-sol','gpt-6.1-sol','gpt-6.1-terra']);
+    assert.deepEqual(JSON.parse(manifest).supportedMainModels,['gpt-6.2-astra','gpt-6.2-sol','gpt-6.1-terra']);
     const candidate=JSON.parse(manifest);
     assert.deepEqual(candidate.nativeBuild.binaries,f.record.binaries);
     assert.deepEqual(candidate.nativeBuild.stages,[{name:'cli',exitCode:0},{name:'companions',exitCode:0}]);

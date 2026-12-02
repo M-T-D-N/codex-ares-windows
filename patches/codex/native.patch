@@ -19196,10 +19196,10 @@ index 0000000000000000000000000000000000000000..c97cacc4b49e1ba3532e00c36cf6ffc1
 +}
 diff --git a/codex-rs/core/src/session/step_controller_tests.rs b/codex-rs/core/src/session/step_controller_tests.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..0afbff164128b5355caa140f2bf4bd9964f0dc8b
+index 0000000000000000000000000000000000000000..537957ec1bbd0a8ff3a6b10fef2770483a98c24e
 --- /dev/null
 +++ b/codex-rs/core/src/session/step_controller_tests.rs
-@@ -0,0 +1,1022 @@
+@@ -0,0 +1,1018 @@
 +//! Loopback fixtures for turn input provenance, settings ownership and cancellation.
 +#![cfg(windows)]
 +
@@ -19210,7 +19210,7 @@ index 0000000000000000000000000000000000000000..0afbff164128b5355caa140f2bf4bd99
 +};
 +use crate::state::TaskKind;
 +use codex_protocol::openai_models::{
-+    ASTRA_JEV_BASE_MODEL, ASTRA_JEV_MODEL, ModelOrigin, ReasoningEffortPreset,
++    ASTRA_62_BASE_MODEL, ASTRA_62_ARES_MODEL, ModelOrigin, ReasoningEffortPreset,
 +};
 +use codex_protocol::protocol::{ThreadSource, TurnAbortReason};
 +use tokio::net::TcpListener;
@@ -19221,7 +19221,7 @@ index 0000000000000000000000000000000000000000..0afbff164128b5355caa140f2bf4bd99
 +const TEST_CONTROLLER: &str = "22222222-2222-4222-8222-222222222222";
 +
 +async fn luna_fixture() -> (Arc<Session>, Arc<TurnContext>, StepController) {
-+    luna_fixture_with_model("Sol 6.1-Ares", "gpt-6.1-sol").await
++    luna_fixture_with_model("Sol 6.2-Ares", "gpt-6.2-sol").await
 +}
 +async fn luna_fixture_with_model(
 +    selection: &str,
@@ -19363,7 +19363,7 @@ index 0000000000000000000000000000000000000000..0afbff164128b5355caa140f2bf4bd99
 +async fn answer_capability(bridge: &mut TestBridge, frame: serde_json::Value) {
 +    assert_eq!(frame["type"], "capability-query-v2");
 +    assert_eq!(frame["launchId"], TEST_LAUNCH);
-+    write_raw_frame(&mut bridge.stream, serde_json::json!({"type":"capability","protocol":2,"challenge":frame["challenge"],"ready":true,"provider":bridge.provider,"launchId":TEST_LAUNCH,"serviceEpoch":TEST_SERVICE,"controllerEpoch":TEST_CONTROLLER,"bases":["gpt-6-astra","gpt-6-sol","gpt-6.1-sol","gpt-6.1-terra"]})).await;
++    write_raw_frame(&mut bridge.stream, serde_json::json!({"type":"capability","protocol":2,"challenge":frame["challenge"],"ready":true,"provider":bridge.provider,"launchId":TEST_LAUNCH,"serviceEpoch":TEST_SERVICE,"controllerEpoch":TEST_CONTROLLER,"bases":["gpt-6.2-astra","gpt-6.2-sol","gpt-6.1-terra"]})).await;
 +}
 +async fn write_bridge_frame(bridge: &mut TestBridge, mut frame: serde_json::Value) {
 +    for (key, value) in [
@@ -19385,9 +19385,9 @@ index 0000000000000000000000000000000000000000..0afbff164128b5355caa140f2bf4bd99
 +async fn ordinary_astra_prompt_bypasses_bridge_without_any_connection() {
 +    let (session, mut turn) = make_session_and_context().await;
 +    update_turn_settings_for_test(&mut turn, |settings| {
-+        Arc::make_mut(&mut settings.model_info).slug = ASTRA_JEV_BASE_MODEL.to_string();
++        Arc::make_mut(&mut settings.model_info).slug = ASTRA_62_BASE_MODEL.to_string();
 +        update_selected_settings_for_test(settings, |selected| {
-+            selected.collaboration_mode.settings.model = ASTRA_JEV_BASE_MODEL.to_string();
++            selected.collaboration_mode.settings.model = ASTRA_62_BASE_MODEL.to_string();
 +        });
 +    });
 +    let mut controller = StepController::new(
@@ -19412,10 +19412,8 @@ index 0000000000000000000000000000000000000000..0afbff164128b5355caa140f2bf4bd99
 +#[tokio::test]
 +async fn luna_first_user_text_after_empty_start_keeps_original_task_for_later_steers() {
 +    for (alias, base_model) in [
-+        (ASTRA_JEV_MODEL, ASTRA_JEV_BASE_MODEL),
-+        ("Sol-Jev", "gpt-6-sol"),
-+        ("Sol 6.1-Ares", "gpt-6.1-sol"),
-+        ("Sol61-Ares", "gpt-6.1-sol"),
++        (ASTRA_62_ARES_MODEL, ASTRA_62_BASE_MODEL),
++        ("Sol 6.2-Ares", "gpt-6.2-sol"),
 +    ] {
 +        let (session, turn, _) = luna_fixture_with_model(alias, base_model).await;
 +        let mut controller = StepController::new(&turn, &[]);
@@ -19469,7 +19467,7 @@ index 0000000000000000000000000000000000000000..0afbff164128b5355caa140f2bf4bd99
 +
 +#[tokio::test]
 +async fn luna_goal_continuation_preserves_complete_task_and_provenance() {
-+    let (session, turn, _) = luna_fixture_with_model("Sol 6.1-Ares", "gpt-6.1-sol").await;
++    let (session, turn, _) = luna_fixture_with_model("Sol 6.2-Ares", "gpt-6.2-sol").await;
 +    let text = format!(
 +        "<codex_internal_context source=\"goal\">\n{}\n</codex_internal_context>",
 +        "complete goal constraints ".repeat(1000)
@@ -19518,7 +19516,7 @@ index 0000000000000000000000000000000000000000..0afbff164128b5355caa140f2bf4bd99
 +
 +#[tokio::test]
 +async fn luna_queued_goal_after_empty_start_reaches_first_checkpoint() {
-+    let (session, turn, _) = luna_fixture_with_model("Sol 6.1-Ares", "gpt-6.1-sol").await;
++    let (session, turn, _) = luna_fixture_with_model("Sol 6.2-Ares", "gpt-6.2-sol").await;
 +    let mut controller = StepController::new(&turn, &[]);
 +    controller.luna_continuous_mode = true;
 +    controller.record_initial_turn_input(&[], &turn.sub_id);
@@ -19538,7 +19536,7 @@ index 0000000000000000000000000000000000000000..0afbff164128b5355caa140f2bf4bd99
 +            checkpoint["context"]["taskSource"]["originalTask"],
 +            "native_goal_continuation"
 +        );
-+        assert_eq!(checkpoint["model"], "gpt-6.1-sol");
++        assert_eq!(checkpoint["model"], "gpt-6.2-sol");
 +        write_bridge_frame(
 +            &mut server,
 +            decision_for(&checkpoint, ReasoningEffort::Medium),
@@ -19551,7 +19549,7 @@ index 0000000000000000000000000000000000000000..0afbff164128b5355caa140f2bf4bd99
 +        .unwrap()
 +        .unwrap();
 +    assert_eq!(applied.effort, ReasoningEffort::Medium);
-+    assert_eq!(applied.model, "gpt-6.1-sol");
++    assert_eq!(applied.model, "gpt-6.2-sol");
 +    bridge.await.unwrap();
 +    session.abort_all_tasks(TurnAbortReason::Replaced).await;
 +}
@@ -19578,7 +19576,7 @@ index 0000000000000000000000000000000000000000..0afbff164128b5355caa140f2bf4bd99
 +#[tokio::test]
 +async fn luna_native_task_delivery_reaches_first_checkpoint_with_complete_body() {
 +    for queued in [false, true] {
-+        let (session, turn, _) = luna_fixture_with_model("Sol 6.1-Ares", "gpt-6.1-sol").await;
++        let (session, turn, _) = luna_fixture_with_model("Sol 6.2-Ares", "gpt-6.2-sol").await;
 +        let mut controller = StepController::new(&turn, &[]);
 +        controller.luna_continuous_mode = true;
 +        let text = format!(
@@ -19637,7 +19635,7 @@ index 0000000000000000000000000000000000000000..0afbff164128b5355caa140f2bf4bd99
 +            .await
 +            .unwrap()
 +            .unwrap();
-+        assert_eq!(applied.model, "gpt-6.1-sol");
++        assert_eq!(applied.model, "gpt-6.2-sol");
 +        bridge.await.unwrap();
 +        session.abort_all_tasks(TurnAbortReason::Replaced).await;
 +    }
@@ -19836,10 +19834,8 @@ index 0000000000000000000000000000000000000000..0afbff164128b5355caa140f2bf4bd99
 +#[tokio::test]
 +async fn luna_composer_predictions_never_send_a_checkpoint_or_change_main_effort() {
 +    for (alias, base_model) in [
-+        (ASTRA_JEV_MODEL, ASTRA_JEV_BASE_MODEL),
-+        ("Sol-Jev", "gpt-6-sol"),
-+        ("Sol 6.1-Ares", "gpt-6.1-sol"),
-+        ("Sol61-Ares", "gpt-6.1-sol"),
++        (ASTRA_62_ARES_MODEL, ASTRA_62_BASE_MODEL),
++        ("Sol 6.2-Ares", "gpt-6.2-sol"),
 +    ] {
 +        for (source, trigger) in [
 +            (
@@ -19891,7 +19887,7 @@ index 0000000000000000000000000000000000000000..0afbff164128b5355caa140f2bf4bd99
 +#[tokio::test]
 +async fn luna_user_text_that_mentions_composer_predictions_still_receives_a_decision() {
 +    let (session, turn, mut controller) =
-+        luna_fixture_with_model_and_source("Sol61-Ares", "gpt-6.1-sol", Some(ThreadSource::User))
++        luna_fixture_with_model_and_source("Sol 6.2-Ares", "gpt-6.2-sol", Some(ThreadSource::User))
 +            .await;
 +    turn.turn_metadata_state.set_turn_trigger("user".into());
 +    controller.original_prompt = "Explain and repair the composer_predictions feature.".into();
@@ -19901,7 +19897,7 @@ index 0000000000000000000000000000000000000000..0afbff164128b5355caa140f2bf4bd99
 +    let mut server = attached_bridge(&mut controller, &turn).await;
 +    let bridge = tokio::spawn(async move {
 +        let checkpoint = read_bridge_frame(&mut server).await;
-+        assert_eq!(checkpoint["model"], "gpt-6.1-sol");
++        assert_eq!(checkpoint["model"], "gpt-6.2-sol");
 +        assert!(
 +            checkpoint["context"]["originalTurnPrompt"]
 +                .as_str()
@@ -19920,7 +19916,7 @@ index 0000000000000000000000000000000000000000..0afbff164128b5355caa140f2bf4bd99
 +        .unwrap()
 +        .unwrap();
 +    bridge.await.unwrap();
-+    assert_eq!(decision.model, "gpt-6.1-sol");
++    assert_eq!(decision.model, "gpt-6.2-sol");
 +    assert_eq!(decision.effort, ReasoningEffort::Medium);
 +    assert_eq!(controller.sequence, 1);
 +    session.abort_all_tasks(TurnAbortReason::Replaced).await;
@@ -20136,7 +20132,7 @@ index 0000000000000000000000000000000000000000..0afbff164128b5355caa140f2bf4bd99
 +                }
 +            );
 +            assert!(!applied.from_bridge);
-+            assert_eq!(applied.model, "gpt-6.1-sol");
++            assert_eq!(applied.model, "gpt-6.2-sol");
 +        }
 +        session.abort_all_tasks(TurnAbortReason::Replaced).await;
 +    }
@@ -20146,7 +20142,7 @@ index 0000000000000000000000000000000000000000..0afbff164128b5355caa140f2bf4bd99
 +async fn luna171_capture_corruption_errors_but_current_manual_snapshot_wins() {
 +    let (session, turn, mut controller) = luna_fixture().await;
 +    let applied = || AppliedSettings {
-+        model: "gpt-6.1-sol".to_owned(),
++        model: "gpt-6.2-sol".to_owned(),
 +        previous_effort: Some(ReasoningEffort::Medium),
 +        effort: ReasoningEffort::XHigh,
 +        lease_steps: 1,
@@ -20378,10 +20374,10 @@ index 159f75023431e3bd579fac871ccda63d9ab8ccd2..cd7ff8c0677d4b241c49da06fdda99d3
  [dev-dependencies]
 diff --git a/codex-rs/models-manager/src/ares.rs b/codex-rs/models-manager/src/ares.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..905f4df31e239e843fa6c4efee46584bf08cc44d
+index 0000000000000000000000000000000000000000..976718959fdf7a6d9ddf752aa0a20cee953384d6
 --- /dev/null
 +++ b/codex-rs/models-manager/src/ares.rs
-@@ -0,0 +1,492 @@
+@@ -0,0 +1,496 @@
 +//! Private authenticated Ares transport. Environment values configure a rendezvous;
 +//! only a live, nonce-bound response can establish controller availability.
 +use codex_protocol::ThreadId;
@@ -20769,10 +20765,10 @@ index 0000000000000000000000000000000000000000..905f4df31e239e843fa6c4efee46584b
 +    fn capability_binds_nonce_launch_provider_epoch_and_account_subset() {
 +        let launch = "01234567-89ab-4def-8123-456789abcdef";
 +        let valid = json!({"type":"capability","protocol":2,"challenge":"nonce","ready":true,"provider":"operator",
-+            "launchId":launch,"serviceEpoch":"11111111-1111-4111-8111-111111111111","controllerEpoch":"22222222-2222-4222-8222-222222222222","bases":["gpt-6.1-sol"]});
++            "launchId":launch,"serviceEpoch":"11111111-1111-4111-8111-111111111111","controllerEpoch":"22222222-2222-4222-8222-222222222222","bases":["gpt-6.2-sol"]});
 +        let parse =
 +            |v: &Value| parse_reply(&serde_json::to_vec(v).unwrap(), "operator", launch, "nonce");
-+        assert!(parse(&valid).unwrap().supports("operator", "gpt-6.1-sol"));
++        assert!(parse(&valid).unwrap().supports("operator", "gpt-6.2-sol"));
 +        assert!(!parse(&valid).unwrap().supports("operator", "gpt-6-sol"));
 +        for (key, value) in [
 +            ("challenge", json!("stale")),
@@ -20781,7 +20777,7 @@ index 0000000000000000000000000000000000000000..905f4df31e239e843fa6c4efee46584b
 +            ("ready", json!(false)),
 +            ("serviceEpoch", json!("00000000000000000000000000000000")),
 +            ("bases", json!(["gpt-6-luna"])),
-+            ("bases", json!(["gpt-6.1-sol", "gpt-6.1-sol"])),
++            ("bases", json!(["gpt-6.2-sol", "gpt-6.2-sol"])),
 +        ] {
 +            let mut bad = valid.clone();
 +            bad[key] = value;
@@ -20793,7 +20789,7 @@ index 0000000000000000000000000000000000000000..905f4df31e239e843fa6c4efee46584b
 +    fn model_picker_and_admission_require_same_visible_provider_base_and_effort() {
 +        use codex_protocol::openai_models::ReasoningEffortPreset;
 +        let info = || {
-+            let mut info = crate::model_info::model_info_from_slug("gpt-6.1-sol");
++            let mut info = crate::model_info::model_info_from_slug("gpt-6.2-sol");
 +            info.visibility = ModelVisibility::List;
 +            info.use_responses_lite = true;
 +            info.supported_reasoning_levels = vec![ReasoningEffortPreset {
@@ -20809,7 +20805,7 @@ index 0000000000000000000000000000000000000000..905f4df31e239e843fa6c4efee46584b
 +                controller_epoch: "controller".into(),
 +            },
 +            provider: "operator".into(),
-+            bases: vec!["gpt-6.1-sol".into()],
++            bases: vec!["gpt-6.2-sol".into()],
 +        };
 +        let good = CatalogModel {
 +            model: info().into(),
@@ -20817,7 +20813,7 @@ index 0000000000000000000000000000000000000000..905f4df31e239e843fa6c4efee46584b
 +        };
 +        assert!(
 +            admit_selection(
-+                "Sol61-Ares",
++                "Sol 6.2-Ares",
 +                "operator",
 +                &good,
 +                &capability,
@@ -20825,10 +20821,10 @@ index 0000000000000000000000000000000000000000..905f4df31e239e843fa6c4efee46584b
 +            )
 +            .is_ok()
 +        );
-+        assert!(admit_selection("Sol61-Ares", "other", &good, &capability, None).is_err());
++        assert!(admit_selection("Sol 6.2-Ares", "other", &good, &capability, None).is_err());
 +        assert!(
 +            admit_selection(
-+                "Sol61-Ares",
++                "Sol 6.2-Ares",
 +                "operator",
 +                &good,
 +                &capability,
@@ -20837,12 +20833,16 @@ index 0000000000000000000000000000000000000000..905f4df31e239e843fa6c4efee46584b
 +            .is_err()
 +        );
 +        assert!(admit_selection("Luna-Jev", "operator", &good, &capability, None).is_err());
++        for retired in ["Astra-Jev", "Sol-Jev", "Sol 6.1-Ares", "Sol61-Ares"] {
++            assert!(codex_protocol::openai_models::reserved_ares_selection(retired));
++            assert!(admit_selection(retired, "operator", &good, &capability, None).is_err());
++        }
 +        let mut presets = vec![ModelPreset::from(info())];
 +        append_alias_presets(&mut presets, &[good.clone()], &capability, "operator");
 +        assert!(
 +            presets
 +                .iter()
-+                .any(|p| p.model == "Sol 6.1-Ares" && !p.is_default)
++                .any(|p| p.model == "Sol 6.2-Ares" && !p.is_default)
 +        );
 +        for origin in [
 +            ModelOrigin::Synthetic,
@@ -20853,7 +20853,7 @@ index 0000000000000000000000000000000000000000..905f4df31e239e843fa6c4efee46584b
 +                model: info().into(),
 +                origin,
 +            };
-+            assert!(admit_selection("Sol61-Ares", "operator", &bad, &capability, None).is_err());
++            assert!(admit_selection("Sol 6.2-Ares", "operator", &bad, &capability, None).is_err());
 +        }
 +        let mut hidden = info();
 +        hidden.visibility = ModelVisibility::Hide;
@@ -20862,7 +20862,7 @@ index 0000000000000000000000000000000000000000..905f4df31e239e843fa6c4efee46584b
 +                model: hidden.into(),
 +                origin: ModelOrigin::Provider
 +            },
-+            "gpt-6.1-sol"
++            "gpt-6.2-sol"
 +        ));
 +        let mut duplicate = vec![ModelPreset::from(info())];
 +        append_alias_presets(
@@ -20871,7 +20871,7 @@ index 0000000000000000000000000000000000000000..905f4df31e239e843fa6c4efee46584b
 +            &capability,
 +            "operator",
 +        );
-+        assert!(!duplicate.iter().any(|p| p.model == "Sol 6.1-Ares"));
++        assert!(!duplicate.iter().any(|p| p.model == "Sol 6.2-Ares"));
 +    }
 +}
 diff --git a/codex-rs/models-manager/src/lib.rs b/codex-rs/models-manager/src/lib.rs
@@ -20931,15 +20931,15 @@ index cdc890e54065d616f0bd723ea8abd93c2d15b768..eafb894b5ab3eed8b7d79031d2084971
          origin,
      });
 diff --git a/codex-rs/protocol/src/openai_models.rs b/codex-rs/protocol/src/openai_models.rs
-index 8653a1cbc9f304cec809263f1ebd3a353b4bb31b..9d0fc6b315c742592a13be4f00da43eed690b656 100644
+index 8653a1cbc9f304cec809263f1ebd3a353b4bb31b..958c987188ffe9a41129d249e0dbc0f66a2371bb 100644
 --- a/codex-rs/protocol/src/openai_models.rs
 +++ b/codex-rs/protocol/src/openai_models.rs
-@@ -68,6 +68,77 @@ pub use guardian_v2::GuardianV2TranscriptModelConfig;
+@@ -68,6 +68,69 @@ pub use guardian_v2::GuardianV2TranscriptModelConfig;
  pub const MODEL_SPECIALTY_CYBER: &str = "cyber";
  pub const SPEED_TIER_FAST: &str = "fast";
  
-+pub const ASTRA_JEV_MODEL: &str = "Astra-Jev";
-+pub const ASTRA_JEV_BASE_MODEL: &str = "gpt-6-astra";
++pub const ASTRA_62_ARES_MODEL: &str = "Astra 6.2-Ares";
++pub const ASTRA_62_BASE_MODEL: &str = "gpt-6.2-astra";
 +pub const ASTRA_JEV_MAIN_MODEL: &str = "Astra-Jev-Main";
 +pub const SOL_JEV_MAIN_MODEL: &str = "Sol-Jev-Main";
 +
@@ -20966,23 +20966,17 @@ index 8653a1cbc9f304cec809263f1ebd3a353b4bb31b..9d0fc6b315c742592a13be4f00da43ee
 +    pub route: AresRoute,
 +}
 +
-+pub const ARES_SELECTIONS: [AresSelection; 4] = [
++pub const ARES_SELECTIONS: [AresSelection; 3] = [
 +    AresSelection {
-+        alias: ASTRA_JEV_MODEL,
-+        base_model: ASTRA_JEV_BASE_MODEL,
-+        display_name: "Astra Ares",
++        alias: ASTRA_62_ARES_MODEL,
++        base_model: ASTRA_62_BASE_MODEL,
++        display_name: ASTRA_62_ARES_MODEL,
 +        route: AresRoute::LunaContinuous,
 +    },
 +    AresSelection {
-+        alias: "Sol-Jev",
-+        base_model: "gpt-6-sol",
-+        display_name: "Sol Ares",
-+        route: AresRoute::LunaContinuous,
-+    },
-+    AresSelection {
-+        alias: "Sol 6.1-Ares",
-+        base_model: "gpt-6.1-sol",
-+        display_name: "Sol 6.1-Ares",
++        alias: "Sol 6.2-Ares",
++        base_model: "gpt-6.2-sol",
++        display_name: "Sol 6.2-Ares",
 +        route: AresRoute::LunaContinuous,
 +    },
 +    AresSelection {
@@ -20994,11 +20988,6 @@ index 8653a1cbc9f304cec809263f1ebd3a353b4bb31b..9d0fc6b315c742592a13be4f00da43ee
 +];
 +
 +pub fn ares_selection(selection: &str) -> Option<AresSelection> {
-+    // Preserve saved selections while exposing a readable ID to Desktop onboarding.
-+    let selection = match selection {
-+        "Sol61-Ares" => "Sol 6.1-Ares",
-+        other => other,
-+    };
 +    ARES_SELECTIONS
 +        .iter()
 +        .copied()
@@ -21006,7 +20995,10 @@ index 8653a1cbc9f304cec809263f1ebd3a353b4bb31b..9d0fc6b315c742592a13be4f00da43ee
 +}
 +pub fn reserved_ares_selection(selection: &str) -> bool {
 +    ares_selection(selection).is_some()
-+        || matches!(selection, "Luna-Jev" | "Astra-Jev-Main" | "Sol-Jev-Main")
++        || matches!(
++            selection,
++            "Astra-Jev" | "Sol-Jev" | "Sol 6.1-Ares" | "Sol61-Ares" | "Luna-Jev" | "Astra-Jev-Main" | "Sol-Jev-Main"
++        )
 +}
 +
  /// See https://platform.openai.com/docs/guides/reasoning?api-mode=responses#get-started-with-reasoning

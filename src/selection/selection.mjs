@@ -1,9 +1,7 @@
 // Selection comes from the authenticated native checkpoint, never a thread registry.
 const selections = Object.freeze({
-  'Astra-Jev': ['gpt-6-astra', 'luna-continuous-1'],
-  'Sol-Jev': ['gpt-6-sol', 'luna-continuous-1'],
-  'Sol 6.1-Ares': ['gpt-6.1-sol', 'luna-continuous-1'],
-  'Sol61-Ares': ['gpt-6.1-sol', 'luna-continuous-1'], // Saved selection compatibility.
+  'Astra 6.2-Ares': ['gpt-6.2-astra', 'luna-continuous-1'],
+  'Sol 6.2-Ares': ['gpt-6.2-sol', 'luna-continuous-1'],
   'Terra 6.1-Ares': ['gpt-6.1-terra', 'luna-continuous-1'],
 });
 

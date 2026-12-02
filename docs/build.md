@@ -2,7 +2,7 @@
 
 ## Reconstruct the source
 
-The [lock](../patches/codex/upstream.lock.json) pins upstream `ad9d659a8491fc5169a00dcf7b7e6ca8a87adf69`, archive SHA-256 `2a50d5e3f8bd95434d3bf65117050c38c193d00a1efde67be513564c01d17df7` and Cargo.lock SHA-256 `9ae141acd9b8806b7fbb61a990932156193937458baf53a523812fd77f229b7d`. Restoration applies the [38-path patch](../patches/codex/PATCH_MAP.md), preserves the deployed bytes of 81 SQL migrations and checks the full Git tree. Choose a new, empty source directory.
+The [lock](../patches/codex/upstream.lock.json) pins upstream `ad9d659a8491fc5169a00dcf7b7e6ca8a87adf69`, archive SHA-256 `2a50d5e3f8bd95434d3bf65117050c38c193d00a1efde67be513564c01d17df7` and Cargo.lock SHA-256 `9ae141acd9b8806b7fbb61a990932156193937458baf53a523812fd77f229b7d`. Restoration applies the [50-path patch](../patches/codex/PATCH_MAP.md), preserves the deployed bytes of 81 SQL migrations and checks the full Git tree. Choose a new, empty source directory.
 
 ```powershell
 .\scripts\setup.ps1 -RestoreOnly -Archive .\build\codex-base.tar.gz -SourceDir .\build\source

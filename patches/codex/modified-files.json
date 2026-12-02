@@ -140,7 +140,7 @@
     },
     "codex-rs/core/src/session/step_controller_tests.rs": {
       "mode": "100644",
-      "sha256": "5c418a80e75568873a3fec4e3284f45567eb3486e1786ce556912eeb2f50f77b",
+      "sha256": "e9914021eff6dfedc40b9b5d66e40336e88fa1e29e481ee03fbf5cc9b508981c",
       "state": "added"
     },
     "codex-rs/core/src/session/turn.rs": {
@@ -165,7 +165,7 @@
     },
     "codex-rs/models-manager/src/ares.rs": {
       "mode": "100644",
-      "sha256": "c7488368884298abf4b9ca84ca5bdd517aa80aef35a4ae148e47af20f04bbc08",
+      "sha256": "c3eb19b83a48b37c8613ee9e87872082274de9a08a42bb485d6834cd0f507b54",
       "state": "added"
     },
     "codex-rs/models-manager/src/lib.rs": {
@@ -178,7 +178,7 @@
     },
     "codex-rs/protocol/src/openai_models.rs": {
       "mode": "100644",
-      "sha256": "669473590a624e8c7fc0edb444032e29cf87f9cb404e32c1f6aac3e04817e781"
+      "sha256": "6b82c6026568c537e3d013a933cb0e163fcdfdbf920564799a7c4b5ebfbc33f0"
     },
     "codex-rs/protocol/src/protocol.rs": {
       "mode": "100644",

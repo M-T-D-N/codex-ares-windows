@@ -1,5 +1,13 @@
 # Windows 0.171 validation
 
+## 6.2 model update on Windows
+
+Restoration from the pinned archive reproduced Git tree `6b2b7818f3bf1d96b83f8d29625e4151b28a1226`, all 10,470 regular files, the link text and modes, and the 81 SQL migration byte sequences. The CLI and its four companions were built offline with the locked toolchain. The CLI SHA-256 is `e057c47ecf7969ff76422bab9730fc13d759de6226ce3e254408a7d991cd7df3`. On Desktop 26.1120.6357.0 the local protocol comparison and Doctor passed. Both public and profile-bound preflight runs checked 1,565 inputs each.
+
+The documented Windows npm suite passed 322 of 322 checks. For each new alias, the compiled CLI ran three loopback-provider scenarios. With Ares selected, the generating request stayed on its 6.2 base and applied High over a Medium baseline. With Ares explicitly disabled, alias selection was rejected. Choosing the ordinary base also completed at Medium without a controller checkpoint. The live Desktop picker and a real-provider response for these bytes require separate verification.
+
+## December 1 build before the 6.2 model update
+
 The Windows source reconstruction on 2026-12-01 matched all 10,470 regular files, the materialized link, Git modes and tree `1655bda41866fc5da61efd4e1c00095471540080`. The CLI source tests passed 18 controller scenarios, 11 attempt/stream tracing scenarios and one launch-preference scenario. These tests exercise real Rust code with local fixtures.
 
 The startup regression checks on Windows PowerShell and PowerShell 7 exercised a direct child, a hash mismatch and the expected NodeService chain. Source review verified that the launcher checks backend identity before recording success, and checks the same launch and invocation IDs across the pointer, receipt and status. For normal use, follow the README on a supported Windows PC with its existing settings. A separate test checks whether the CLI honors an explicit administrator block. We have not observed the final CLI under that machine policy.
@@ -8,7 +16,7 @@ The first compiled CLI emitted the new notification over stdio but exported the 
 
 The installed Windows Desktop was also observed launching its app-server with a global configuration argument before the subcommand. The launcher now recognizes this form. On the running stock installation it identified the Desktop process, its NodeService child and that child's app-server. The stock executable matched the SHA-256 below. The standard Windows npm suite passed all 323 tests after the fix. This observation did not start an Ares Desktop session.
 
-## Final Windows CLI and SDK
+## December 1 Windows CLI and SDK
 
 The Windows CLI SHA-256 is `ccbd9aff799f0e27a8b7d46eac0709f03db190dcefc83cf83b3f393d03c80881`. The installed Desktop's corresponding executable is `2a1ec3f1dd463fd30224be4c0c67d3fe83d3d863a3d7539ccad366952436d2aa`. The standard public npm test command passed all 323 tests on the local Windows host, with zero skipped or cancelled.
 

@@ -9,7 +9,7 @@ export function syntheticCatalog(t){
   if(method==='modelProvider/list')return {defaultProviderId:'openai',data:[{id:'openai'}]};
   assert.equal(method,'model/list');return {data:[
    {model:'gpt-6-luna',supportedReasoningEfforts:[{reasoningEffort:'high'}]},
-   {model:'gpt-6.1-sol',hidden:false,supportedReasoningEfforts:[{reasoningEffort:'medium'}]},
+   {model:'gpt-6.2-sol',hidden:false,supportedReasoningEfforts:[{reasoningEffort:'medium'}]},
   ],nextCursor:null};
  });
  t.mock.method(LunaAppServer.prototype,'idleRetire',()=>{});

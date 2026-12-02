@@ -7,7 +7,7 @@ import {ServiceCapability} from '../../src/selection/capability.mjs';
 import {PilotBridge,frame} from '../../src/common/bridge.mjs';
 
 const luna={model:'gpt-6-luna',supportedReasoningEfforts:[{reasoningEffort:'high'}]};
-const sol={model:'gpt-6.1-sol',hidden:false,supportedReasoningEfforts:[{reasoningEffort:'medium'}]};
+const sol={model:'gpt-6.2-sol',hidden:false,supportedReasoningEfforts:[{reasoningEffort:'medium'}]};
 function fixture(pages=[{data:[luna,sol],nextCursor:null}]) {
   let lists=0;
   const evaluator={
@@ -24,13 +24,21 @@ function fixture(pages=[{data:[luna,sol],nextCursor:null}]) {
 }
 
 test('actual provider rows determine available Ares bases across pages',async()=>{
-  const f=fixture([{data:[luna],nextCursor:'next'},{data:[sol,{...sol,model:'gpt-6-astra',hidden:true}],nextCursor:null}]);
+  const f=fixture([{data:[luna],nextCursor:'next'},{data:[sol,{...sol,model:'gpt-6.2-astra',hidden:true}],nextCursor:null}]);
   const [a,b]=await Promise.all([f.capability.refresh(),f.capability.refresh()]);
-  assert.deepEqual(a.bases,['gpt-6.1-sol']);assert.equal(a.provider,'openai');assert.equal(a,b);
+  assert.deepEqual(a.bases,['gpt-6.2-sol']);assert.equal(a.provider,'openai');assert.equal(a,b);
   assert.equal(f.lists(),2);
   f.evaluator.child={initialized:true,exited:false,transport:'open'};
   assert.equal(f.capability.current(),null);
   assert.notEqual((await f.capability.refresh()).controllerEpoch,a.controllerEpoch);
+});
+
+test('catalog offers both 6.2 bases and Terra while filtering retired bases', async () => {
+  const offered = ['gpt-6-astra', 'gpt-6-sol', 'gpt-6.1-sol', 'gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6.2-astra'];
+  const rows = offered.map(model => ({...sol, model}));
+  const provider = fixture([{data: [luna, ...rows], nextCursor: null}]);
+  const result = await provider.capability.refresh();
+  assert.deepEqual(result.bases, ['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-terra']);
 });
 
 test('missing judge effort, cyclic pagination and missing provider cannot advertise readiness',async()=>{

@@ -1,6 +1,6 @@
 # Codex Ares for Windows
 
-Ares adds adaptive reasoning effort to four choices in Codex Desktop on Windows. Select **Astra Ares**, **Sol Ares**, **Sol 6.1-Ares** or **Terra 6.1-Ares** when your provider offers the corresponding base model and the Luna High evaluator. Each choice keeps the selected Main model. Before an eligible generation, Luna can recommend a supported effort. An accepted manual effort change takes precedence over a late recommendation.
+Ares adds adaptive reasoning effort to three choices in Codex Desktop on Windows. Select **Astra 6.2-Ares**, **Sol 6.2-Ares** or **Terra 6.1-Ares** when your provider offers the corresponding base model and the Luna High evaluator. Each choice keeps the selected Main model. Before an eligible generation, Luna can recommend a supported effort. An accepted manual effort change takes precedence over a late recommendation.
 
 [English](README.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 

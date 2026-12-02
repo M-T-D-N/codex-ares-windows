@@ -14,7 +14,7 @@ Ordinary native defaults remain unchanged. The dedicated Ares launch mode with a
 
 ## Evaluation and application
 
-Choose Astra Ares, Sol Ares, Sol 6.1-Ares or Terra 6.1-Ares. Native resolves the alias to its matching base model and preserves that model. Ordinary model selections, ordinary Luna and subagents do not acquire Ares evaluation.
+Choose Astra 6.2-Ares, Sol 6.2-Ares or Terra 6.1-Ares. Native resolves the alias to its matching base model and preserves that model. Ordinary model selections, ordinary Luna and subagents do not acquire Ares evaluation.
 
 Before each eligible generation, the sidecar sends the accepted decision context to an independent **GPT-6 Luna/High** evaluator through **Codex app-server**. The evaluator has no tools or MCP access. Its validated `action/effort/reason` recommendation must be supported by the current catalog and match the authenticated control owner, thread, turn, step and epoch. A decision leases one generation; an old decision is not a fresh judgment.
 

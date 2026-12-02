@@ -83,14 +83,14 @@
     "Relative source-only reconstruction inputs; pinned SQL CRLF overlay; no private runtime/build receipts"
   ],
   "sourcePreparation": {
-    "sourceContentSha256": "e5ddb4cdeb9d70f9153ac58eeb2dd588c92de3eb4b74c2232c61207d72fe62e5",
+    "sourceContentSha256": "7713c780bc273aaf39b45ccd9ab53d0c03b3667ccc9d0c9ef18fd12083f0142e",
     "nativeFileCount": 10470,
     "reviewedPredecessorIdentity": "11d7ce5d6c3b9c00b8e6d48bc5d9f4042bbb8bb447130c1f08e714858e7ba2df",
     "lineEndingOverlay": {
       "path": "patches/codex/crlf-overlay-evidence.json",
-      "sha256": "5fab47bacd8437c44d7fd7e5636529b80ac282450211ca5cd685a102595dc837",
+      "sha256": "48692f3e3b60c142e2a57f43d66c4dbf11192ee735eb67d1a32127d22245d04e",
       "changedFileCount": 81,
-      "inputSourceIdentity": "83ed13f57b36957348e113d0f79516c561f194bb4e78cc6080fca731fb80e4e3"
+      "inputSourceIdentity": "176e0e0c3b2c669fe92bc20e57bfae9fc0c75ec919ce2ac075a507a664365ac1"
     },
     "method": "SHA256 of UTF-8 concatenation of sorted regular relative path + NUL + lowercase file SHA256 + LF; original Git mode120000 link text is verified separately and excluded from regular-file identity",
     "symlink": "Windows portable checkout uses link-text materialization and exact Git index mode120000. Physical symlink creation previously failed WinError1314; no claim of POSIX checkout.",
@@ -98,14 +98,14 @@
     "status": "Source reconstruction inputs with exact Git modes and deployed SQL bytes"
   },
   "patch": {
-    "sha256": "93b2df577b53071b99430388b22843706a0b180d9fbd6e204bede658ae57fa8e",
+    "sha256": "14c5e96a5fdd239bf491dbee6f0206af32fa6c794cad281b0da0702aec3d7f71",
     "changedFiles": 50,
     "modifiedFiles": 40,
     "newFiles": 10,
     "deletedFiles": 0
   },
   "baseTree": "9d0164b9e553af39704d2700bf3cc0c826a688ba",
-  "restoredTree": "1655bda41866fc5da61efd4e1c00095471540080",
+  "restoredTree": "6b2b7818f3bf1d96b83f8d29625e4151b28a1226",
   "desktop": {
     "observedPackageVersion": "26.1120.6357.0",
     "observedVersion": "26.1120.6357.0",
@@ -118,8 +118,8 @@
       "schema": 1,
       "upstream": "ad9d659a8491fc5169a00dcf7b7e6ca8a87adf69",
       "referenceSourceIdentity": "11d7ce5d6c3b9c00b8e6d48bc5d9f4042bbb8bb447130c1f08e714858e7ba2df",
-      "sourceIdentity": "e5ddb4cdeb9d70f9153ac58eeb2dd588c92de3eb4b74c2232c61207d72fe62e5",
-      "patchSha256": "93b2df577b53071b99430388b22843706a0b180d9fbd6e204bede658ae57fa8e"
+      "sourceIdentity": "7713c780bc273aaf39b45ccd9ab53d0c03b3667ccc9d0c9ef18fd12083f0142e",
+      "patchSha256": "14c5e96a5fdd239bf491dbee6f0206af32fa6c794cad281b0da0702aec3d7f71"
     },
     "candidateAcceptance": {
       "status": "FRESH_LOCAL_PROOF_REQUIRED_BEFORE_START",

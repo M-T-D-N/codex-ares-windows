@@ -12,7 +12,7 @@ const capacity={model:'gpt-6-luna',modelProvider:'openai',modelContextWindow:258
 const evaluationInput=(p,options={})=>prepareInput(p,{capacity,...options});
 function checkpoint(context={}){
   return {protocol:4,type:'checkpoint',threadId:'task',turnId:'turn',step:1,connectionEpoch:'epoch',
-    model:'gpt-6.1-sol',supportedEfforts:['medium','high','xhigh','max'],currentEffort:'xhigh',
+    model:'gpt-6.2-sol',supportedEfforts:['medium','high','xhigh','max'],currentEffort:'xhigh',
     adviceBasis:{ownerId:'owner',acceptedInputRevision:0,settingsRevision:0},
     project:{rootUser:true,cwd:'D:/project',workspaceRoots:['D:/project']},
     context:{schema:'CODEX_STEP_CONTROLLER_CONTEXT_V3',scope:'native_retained_history',
@@ -118,7 +118,7 @@ test('actual smaller capacity rejects oversized current goals before a model cal
 test('unverified, malformed and wrong-model capacity cannot enlarge admission',()=>{
   for(const value of [undefined,{...capacity,modelContextWindow:null},{...capacity,modelContextWindow:NaN},
     {...capacity,modelContextWindow:Infinity},{...capacity,modelContextWindow:1},
-    {...capacity,modelContextWindow:32000.5},{...capacity,model:'gpt-6-astra'},
+    {...capacity,modelContextWindow:32000.5},{...capacity,model:'gpt-6.2-astra'},
     {...capacity,modelProvider:''}])
     assert.throws(()=>prepareInput(checkpoint(),{capacity:value}),e=>e.category==='capacity_unavailable');
   const budget=evaluatorInputBudget(capacity);

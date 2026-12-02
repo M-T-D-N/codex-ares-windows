@@ -1,6 +1,6 @@
 # Windows용 Codex Ares
 
-Ares는 Codex Desktop에서 선택한 메인 모델을 유지하면서 생성 단계별 추론 강도를 조정합니다. 현재 공급자가 해당 기본 모델과 Luna High를 제공하면 **Astra Ares**, **Sol Ares**, **Sol 6.1-Ares**, **Terra 6.1-Ares**를 선택할 수 있습니다. Luna가 권고를 보내기 전에 사용자가 강도를 바꿨다면 사용자의 설정을 우선합니다.
+Ares는 Codex Desktop에서 선택한 메인 모델을 유지하면서 생성 단계별 추론 강도를 조정합니다. 현재 공급자가 해당 기본 모델과 Luna High를 제공하면 **Astra 6.2-Ares**, **Sol 6.2-Ares**, **Terra 6.1-Ares**를 선택할 수 있습니다. Luna가 권고를 보내기 전에 사용자가 강도를 바꿨다면 사용자의 설정을 우선합니다.
 
 [English](README.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 

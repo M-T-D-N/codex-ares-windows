@@ -5,36 +5,40 @@ import {startServices} from '../../src/selection/services.mjs';
 import {syntheticCatalog} from '../synthetic-catalog.mjs';
 import {randomUUID} from 'node:crypto';
 const checkpoint=(alias,model,route='luna-continuous-1')=>({selectionAlias:alias,model,route,project:{rootUser:true}});
-test('only the four explicit Ares selections enroll in Luna',()=>{
-  for(const [alias,model] of [['Astra-Jev','gpt-6-astra'],['Sol-Jev','gpt-6-sol'],['Sol 6.1-Ares','gpt-6.1-sol'],['Sol61-Ares','gpt-6.1-sol'],['Terra 6.1-Ares','gpt-6.1-terra']]){
-    const p=checkpoint(alias,model), selected=resolveSelection(p);
-    assert.deepEqual(selected,{alias,model,route:'luna-continuous-1'});
-    assert.doesNotThrow(()=>assertSameSelection(p,selected));
-    assert.throws(()=>resolveSelection({...p,route:'jev-main-1'}));
-    assert.throws(()=>resolveSelection({...p,model:'gpt-6-luna'}));
-    assert.throws(()=>resolveSelection({...p,project:{rootUser:false}}));
+const supported = [
+  ['Astra 6.2-Ares', 'gpt-6.2-astra'],
+  ['Sol 6.2-Ares', 'gpt-6.2-sol'],
+  ['Terra 6.1-Ares', 'gpt-6.1-terra'],
+];
+test('only supported Ares selections enroll and retain the selected Main', () => {
+  for (const [alias, model] of supported) {
+    const p = checkpoint(alias, model);
+    const selected = resolveSelection(p);
+    assert.deepEqual(selected, {alias, model, route: 'luna-continuous-1'});
+    assert.doesNotThrow(() => assertSameSelection(p, selected));
+    assert.throws(() => resolveSelection({...p, route: 'jev-main-1'}));
+    assert.throws(() => resolveSelection({...p, model: 'gpt-6-luna'}));
+    assert.throws(() => resolveSelection({...p, project: {rootUser: false}}));
+    assert.throws(() => resolveSelection(checkpoint(model, model)));
+    for (const [otherAlias, otherModel] of supported.filter(([other]) => other !== alias)) {
+      assert.throws(() => resolveSelection(checkpoint(alias, otherModel)));
+      assert.throws(() => assertSameSelection(checkpoint(otherAlias, otherModel), selected));
+    }
   }
 });
-test('retired Jev routes and ordinary models cannot enroll',()=>{
-  for(const alias of ['Astra-Jev-Main','Sol-Jev-Main','gpt-6-astra','gpt-6-sol','gpt-6.1-sol','gpt-6.1-terra','gpt-6-luna','Luna-Jev','constructor','__proto__']){
-    for(const route of ['jev-main-1','luna-continuous-1'])assert.throws(()=>resolveSelection(checkpoint(alias,'gpt-6-astra',route)));
+test('retired aliases do not enroll with their former base or a new base', () => {
+  for (const [alias, former] of [
+    ['Astra-Jev', 'gpt-6-astra'], ['Sol-Jev', 'gpt-6-sol'],
+    ['Sol 6.1-Ares', 'gpt-6.1-sol'], ['Sol61-Ares', 'gpt-6.1-sol'],
+    ['Astra-Jev-Main', 'gpt-6-astra'], ['Sol-Jev-Main', 'gpt-6-sol'],
+    ['Luna-Jev', 'gpt-6-luna'], ['constructor', 'gpt-6-luna'], ['__proto__', 'gpt-6-luna'],
+  ]) {
+    for (const model of [former, ...supported.map(([, base]) => base)]) {
+      for (const route of ['jev-main-1', 'luna-continuous-1']) {
+        assert.throws(() => resolveSelection(checkpoint(alias, model, route)));
+      }
+    }
   }
-});
-test('alias, model and route must match exactly',()=>{
-  assert.throws(()=>resolveSelection(checkpoint('Terra 6.1-Ares','gpt-6.1-sol')));
-  assert.throws(()=>resolveSelection(checkpoint('Sol 6.1-Ares','gpt-6.1-terra')));
-  assert.throws(()=>resolveSelection(checkpoint('Terra 6.1-Ares-preview','gpt-6.1-terra')));
-  assert.throws(()=>resolveSelection(checkpoint('gpt-6.1-terra','gpt-6.1-terra')));
-  assert.throws(()=>resolveSelection(checkpoint('Sol61-Ares','gpt-6-sol')));
-  assert.throws(()=>resolveSelection(checkpoint('Sol-Jev','gpt-6.1-sol')));
-  assert.throws(()=>resolveSelection(checkpoint('Sol61-Ares','gpt-6.1-sol','jev-main-1')));
-});
-test('connection cannot switch model or route',()=>{
-  const p=checkpoint('Astra-Jev','gpt-6-astra'),selected=resolveSelection(p);
-  assert.throws(()=>assertSameSelection(checkpoint('Sol-Jev','gpt-6-sol'),selected));
-  assert.throws(()=>assertSameSelection(checkpoint('Sol61-Ares','gpt-6.1-sol'),selected));
-  assert.throws(()=>assertSameSelection(checkpoint('Terra 6.1-Ares','gpt-6.1-terra'),selected));
-  assert.throws(()=>assertSameSelection(checkpoint('Astra-Jev-Main','gpt-6-astra','jev-main-1'),selected));
 });
 test('startup retains no Jev service or model turn after synthetic capability discovery',async t=>{
   syntheticCatalog(t);

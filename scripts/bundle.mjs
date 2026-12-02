@@ -1,3 +1,4 @@
+import {baseModels} from '../src/selection/selection.mjs';
 import assert from 'node:assert/strict';
 import {readFile,writeFile,mkdir,readdir,copyFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
@@ -76,7 +77,7 @@ const manifest={schema:1,native,companions,sidecar,runtimeDependencies,evaluator
  ...(runtimeStorageRoots?{runtimeStorageRoots}:{}),
  nativeSourceIdentitySha256:lock.sourcePreparation.sourceContentSha256,nativeUpstreamCommit:lock.commit,nativePatchSha256:lock.patch.sha256,
  statusServicePath:'src/selection/services.mjs',nodePath:'node',protocol:4,productionCallLimit:null,
- supportedMainModels:['gpt-6-astra','gpt-6-sol','gpt-6.1-sol','gpt-6.1-terra'],lease:1,publicBundleGui:'NOT_RUN'};
+ supportedMainModels:baseModels,lease:1,publicBundleGui:'NOT_RUN'};
 for(const binary of record.binaries){
  assert.equal(sha(await readFile(join(target,'debug',binary.name))),binary.sha256,'Native file changed while bundling: '+binary.name);
  assert.equal(sha(await readFile(join(bundle,binary.name))),binary.sha256,'Copied native file changed while bundling: '+binary.name);
