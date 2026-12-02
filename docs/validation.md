@@ -6,6 +6,8 @@ Restoration from the pinned archive reproduced Git tree `6b2b7818f3bf1d96b83f8d2
 
 The documented Windows npm suite passed 323 of 323 checks. With a loopback catalog offering only ordinary Sol 6.1 and Luna High, the launcher service initialized with zero eligible aliases. The compiled CLI completed one ordinary Sol 6.1 turn at Medium, with zero controller bindings and zero evaluator turns. Catalog and provider discovery errors still fail startup. For each new alias, the compiled CLI ran three loopback-provider scenarios. With Ares selected, the generating request stayed on its 6.2 base and applied High over a Medium baseline. With Ares explicitly disabled, alias selection was rejected. Choosing the ordinary base also completed at Medium without a controller checkpoint. The live Desktop picker and a real-provider response for these bytes require separate verification.
 
+In a separate catalog-only test, the installed CLI used the same loopback Astra input as the Ares positive control. With both step model switching and effort override enabled, it returned only the base model and opened no Ares controller connection. The Ares control returned both the base and its Ares alias. Neither catalog lookup sent a model request. The installed CLI also supports settings updates on an active turn, but its protocol specifies that a step already captured keeps its settings. See [Local Work on the same PC](compatibility.md#local-work-on-the-same-pc).
+
 ## December 1 build before the 6.2 model update
 
 The Windows source reconstruction on 2026-12-01 matched all 10,470 regular files, the materialized link, Git modes and tree `1655bda41866fc5da61efd4e1c00095471540080`. The CLI source tests passed 18 controller scenarios, 11 attempt/stream tracing scenarios and one launch-preference scenario. These tests exercise real Rust code with local fixtures.
@@ -176,7 +178,7 @@ The lock's `sourcePreparation.sourcePreparation` text records the initial prepar
 
 ## Revision 4: local build contract binding — 2026-10-26
 
-The native source and five compiled binaries are unchanged from revision 3. The public build path now validates full prepared source before/after compilation and runs the exact local contract verifier after bundling. Its historical proof is preserved. See [the supported procedure](build.md#bind-a-locally-built-candidate-to-its-actual-contract).
+The native source and five compiled binaries are unchanged from revision 3. The public build path now validates full prepared source before/after compilation and runs the exact local contract verifier after bundling. Its historical proof is preserved. See [the supported procedure](build.md#build-and-check-the-installed-desktop).
 
 - Final default package-script body: **158 PASS, 0 FAIL/skip**, including 21 local-proof regressions and 24 real setup/build-wrapper cases with synthetic tools (12 per PowerShell host). The existing startup fixture remains 106 checks per host. These counts overlap; do not sum them as separate full suites.
 - The local-proof fixtures cover a different binary SHA of the same synthetic source, rejection before validation, wrong source/upstream/version/Desktop identity, required-field/method changes, incomplete exports, export errors, candidate mutation, evidence conflict/tampering and the actual start function's rejection in both PowerShell hosts.

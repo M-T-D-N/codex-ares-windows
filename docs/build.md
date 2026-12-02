@@ -31,6 +31,8 @@ Install the locked Node dependency with `npm ci --ignore-scripts --no-audit --no
 
 ## Update, recovery and removal
 
+If this PC serves remote Local Work commands, keep the standard Desktop launcher in use and defer the switch. [Windows compatibility](compatibility.md) describes the executor failure and the conditions for retesting.
+
 Prepare a new version in its own folder. Keep the working version, its local bundle and any private recovery point until the new version passes preflight and a real Desktop turn. Before switching, finish other work and use Desktop's normal Quit action. Run the chosen checkout's `scripts/start.ps1`, then `scripts/status.ps1` to identify the live backend.
 
 If startup fails, keep the error and receipt. After confirming the new instance has exited, use the previously verified launcher if it supports the installed Desktop, or open the standard Codex application. An older checkout can support a different Desktop version. To remove Ares, quit its running instance, restore any shortcut you configured, and remove only its checkout and local build caches once you have retained the needed diagnostics. Keep Codex home, accounts, conversation databases and recovery points separate.

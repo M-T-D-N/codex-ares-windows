@@ -4,6 +4,8 @@ Ares adds adaptive reasoning effort to three choices in Codex Desktop on Windows
 
 [English](README.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
+**If you use Local Work to run PowerShell on this PC, keep using the standard Desktop launcher.** An Ares launch on the tested Desktop also selected the Ares CLI for Local Work, and a remote command failed before PowerShell started. The preflight below checks the model backend. See [Windows compatibility](docs/compatibility.md) before switching.
+
 ## Install and start
 
 This source preview targets **Codex Desktop 26.1120.6357.0 x64** and native **0.171.0-alpha.13.2**. Use Windows x64, Git, Node 22 or later with npm, and the x64 Visual Studio C++ tools. The build uses pinned Rust and Cargo 1.99.1. From the extracted project directory, run these commands in PowerShell.

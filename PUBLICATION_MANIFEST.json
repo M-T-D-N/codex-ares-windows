@@ -9,7 +9,7 @@
   "nativeSourceContentSha256": "7713c780bc273aaf39b45ccd9ab53d0c03b3667ccc9d0c9ef18fd12083f0142e",
   "binaryDistribution": false,
   "qualification": "Windows 6.2 alias update: locked CLI and four companions, local Desktop protocol check, two startup preflights, 323 JavaScript tests, six alias and control scenarios, and one ordinary response through the launcher service on a catalog without Ares bases. See docs/validation.md for the evidence and live GUI scope.",
-  "sourceSnapshotSha256": "6de100c7603dd93f592da9bba8401929f916b20f8ac9cb046d743df9f037902c",
+  "sourceSnapshotSha256": "dbce75cb6fc9289c169afff4e1db68c53bcce271e1bee4f3bc1eea26a9447962",
   "sourceSnapshotMethod": "sha256(sorted POSIX path + NUL + file sha256 + LF), excludes publication manifest",
   "files": [
     {
@@ -54,13 +54,13 @@
     },
     {
       "path": "README.ko.md",
-      "bytes": 2356,
-      "sha256": "180094f32738c88b4f2b5e4c2ccc262b3e16b827cab3c9488e2d68556f9aec78"
+      "bytes": 2757,
+      "sha256": "17995d170deec8bfc60f85fa75775e58fa4d8b20bd2cb40f7d66e1e0f53bd1ef"
     },
     {
       "path": "README.md",
-      "bytes": 2472,
-      "sha256": "6d396cc9010241f5b64a4d1f7e5eeac4e155b8b6f7501c23d084497d4b0e815e"
+      "bytes": 2821,
+      "sha256": "db0b9db708ea388f69ff7d5c76cc29118f0cb69012ed1a9403f7367fb32dd56b"
     },
     {
       "path": "README.zh-CN.md",
@@ -89,8 +89,8 @@
     },
     {
       "path": "docs/build.md",
-      "bytes": 3455,
-      "sha256": "5d1d9da93b0280bde12af79d0e7bd918dcb1891e7e606a62778cc206ff1652d6"
+      "bytes": 3673,
+      "sha256": "d34467e1e5ee3f9f900b0b0308cdc5297b6f7b1823d867b212a22e967685d91a"
     },
     {
       "path": "docs/changes.ko.md",
@@ -99,8 +99,8 @@
     },
     {
       "path": "docs/compatibility.md",
-      "bytes": 1171,
-      "sha256": "cb03e9a0b9f2e6fdf02eb241efcdc72189c78b877153ffc44a17bc0d3d44384f"
+      "bytes": 1999,
+      "sha256": "05dcfb62bd424e22b55572efbb4792bc8a84c5c7b58e85af178bdbaba1a12110"
     },
     {
       "path": "docs/desktop-261016-candidate.md",
@@ -159,8 +159,8 @@
     },
     {
       "path": "docs/validation.md",
-      "bytes": 43459,
-      "sha256": "6d1dc96122c6208dfd35df2b5cb7c00b80dcf8d0ed4daed4bc0b6d42075b0ceb"
+      "bytes": 44020,
+      "sha256": "61df702fbcc13d7ea8170afbbeb91e75b4f0cbfbc15581426942e96f0782ddc2"
     },
     {
       "path": "licenses/Apache-2.0.txt",

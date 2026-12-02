@@ -4,6 +4,8 @@ Ares는 Codex Desktop에서 선택한 메인 모델을 유지하면서 생성 �
 
 [English](README.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
+**Local Work로 이 PC에서 PowerShell을 실행한다면 기본 Desktop 아이콘으로 시작하세요.** 시험한 설치본에서는 Ares로 시작한 뒤 Local Work도 Ares CLI를 선택했고, 원격 명령은 PowerShell 시작 전에 실패했습니다. 아래 사전검사는 모델 백엔드를 확인합니다. 전환 전 [Windows 호환 범위](docs/compatibility.md)를 확인하세요.
+
 ## 설치와 실행
 
 대상은 **Windows x64, Codex Desktop 26.1120.6357.0, 네이티브 0.171.0-alpha.13.2**입니다. Git, Node 22 이상과 npm, Visual Studio x64 C++ 도구가 필요합니다. Rust와 Cargo는 1.99.1로 고정합니다. 소스 압축을 푼 프로젝트 폴더에서 PowerShell로 실행하세요.
