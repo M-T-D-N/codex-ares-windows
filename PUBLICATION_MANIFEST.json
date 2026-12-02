@@ -8,8 +8,8 @@
   "restoredTree": "6b2b7818f3bf1d96b83f8d29625e4151b28a1226",
   "nativeSourceContentSha256": "7713c780bc273aaf39b45ccd9ab53d0c03b3667ccc9d0c9ef18fd12083f0142e",
   "binaryDistribution": false,
-  "qualification": "Windows 6.2 alias update: locked CLI and four companions, local Desktop protocol check, two startup preflights, 322 JavaScript tests and six loopback-provider scenarios. See docs/validation.md for the evidence and live GUI scope.",
-  "sourceSnapshotSha256": "7d81e371b83022a33bda92e6db856536d2e0bed67be0b2d74746e6cfb2052bcf",
+  "qualification": "Windows 6.2 alias update: locked CLI and four companions, local Desktop protocol check, two startup preflights, 323 JavaScript tests, six alias and control scenarios, and one ordinary response through the launcher service on a catalog without Ares bases. See docs/validation.md for the evidence and live GUI scope.",
+  "sourceSnapshotSha256": "6de100c7603dd93f592da9bba8401929f916b20f8ac9cb046d743df9f037902c",
   "sourceSnapshotMethod": "sha256(sorted POSIX path + NUL + file sha256 + LF), excludes publication manifest",
   "files": [
     {
@@ -159,8 +159,8 @@
     },
     {
       "path": "docs/validation.md",
-      "bytes": 43150,
-      "sha256": "636c8908f32d1ed0d8e2f6849b46e549f53db6600bbea6c86eb13c292da41a3e"
+      "bytes": 43459,
+      "sha256": "6d1dc96122c6208dfd35df2b5cb7c00b80dcf8d0ed4daed4bc0b6d42075b0ceb"
     },
     {
       "path": "licenses/Apache-2.0.txt",
@@ -354,8 +354,8 @@
     },
     {
       "path": "src/common/bridge.mjs",
-      "bytes": 8773,
-      "sha256": "02365080fe75b6165e51ef92431718a8b7a4aa3b28bf8dc10a301a97f5cdddd1"
+      "bytes": 8787,
+      "sha256": "fabafc6cfdfafc67c153d83b1d50fa63d3f9fa2109d8f6dd09f460e1a5ae1096"
     },
     {
       "path": "src/common/environment.mjs",
@@ -409,8 +409,8 @@
     },
     {
       "path": "src/selection/capability.mjs",
-      "bytes": 3355,
-      "sha256": "951bdbf456f86388b063c1f1f9e6dcab6590f5d5380f6ed3df48f5d409fc98ed"
+      "bytes": 3282,
+      "sha256": "c9cf193a985453f6cf78e551b9274cf81c403940399fd21e2f86f0734df6ad3a"
     },
     {
       "path": "src/selection/selection.mjs",
@@ -474,8 +474,8 @@
     },
     {
       "path": "tests/unit/capability.test.mjs",
-      "bytes": 7164,
-      "sha256": "a74925861d198ba8a8ee2950fa7e6e631716d3d384f3c35b737a771dc65738bb"
+      "bytes": 8495,
+      "sha256": "319b3438fea60c2d8f835501176426e16bf13750f8a7864a45de5f6340da26c0"
     },
     {
       "path": "tests/unit/companion-release163.test.mjs",

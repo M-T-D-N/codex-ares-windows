@@ -94,7 +94,7 @@ export class PilotBridge {
           if (!owner) {
             try { advertised=await this.capability.refresh(); } catch { advertised=null; }
           }
-          const ready=!!advertised && this.capability.current()===advertised;
+          const ready=!!advertised?.bases.length && this.capability.current()===advertised;
           return {type:'capability',protocol:2,challenge:p.challenge,ready,launchId:p.launchId,
             provider:ready?advertised.provider:null,serviceEpoch:ready?advertised.serviceEpoch:null,
             controllerEpoch:ready?advertised.controllerEpoch:null,bases:ready?advertised.bases:[]};

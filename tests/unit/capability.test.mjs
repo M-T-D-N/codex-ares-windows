@@ -41,9 +41,9 @@ test('catalog offers both 6.2 bases and Terra while filtering retired bases', as
   assert.deepEqual(result.bases, ['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-terra']);
 });
 
-test('missing judge effort, cyclic pagination and missing provider cannot advertise readiness',async()=>{
+test('invalid catalog, cyclic pagination and missing provider still fail discovery',async()=>{
   for(const pages of [
-    [{data:[sol,{...luna,supportedReasoningEfforts:[]}],nextCursor:null}],
+    [{data:null,nextCursor:null}],
     [{data:[sol],nextCursor:'same'},{data:[luna],nextCursor:'same'}]
   ]) {
     const f=fixture(pages);
@@ -81,6 +81,33 @@ async function authenticate(send,launchId,token) {
   assert.deepEqual(await send({type:'authenticate-v2-proof',protocol:2,launchId,clientNonce,serverNonce,
     proof:proof('client')}),{type:'authenticated-v2',protocol:2,launchId,clientNonce,serverNonce,proof:proof('accepted')});
 }
+
+test('valid catalogs without eligible Ares models keep discovery available and deny checkpoints', async t => {
+  for (const rows of [[luna, {...sol, model:'gpt-6.1-sol'}], [sol, {...luna, supportedReasoningEfforts:[]}], []]) {
+    const {capability, lists} = fixture([{data:rows, nextCursor:null}]);
+    const snapshot = await capability.refresh();
+    assert.deepEqual(snapshot.bases, []);
+    assert.equal(capability.current(), snapshot);
+    const token = 'd'.repeat(40);
+    let allocations = 0;
+    const bridge = new PilotBridge({tcp:{host:'127.0.0.1', port:0, token}, capability,
+      controllerForCheckpoint:() => { allocations++; }});
+    await bridge.start();
+    t.after(() => bridge.stop());
+    const send = await openSocket(bridge, t);
+    const {launchId, serviceEpoch, controllerEpoch} = snapshot;
+    await authenticate(send, launchId, token);
+    const challenge = randomUUID();
+    assert.deepEqual(await send({type:'capability-query-v2', launchId, challenge}), {
+      type:'capability', protocol:2, challenge, ready:false, launchId,
+      provider:null, serviceEpoch:null, controllerEpoch:null, bases:[]
+    });
+    assert.equal((await send({type:'checkpoint', threadId:'test-thread', turnId:'test-turn',
+      launchId, serviceEpoch, controllerEpoch, model:sol.model})).type, 'error');
+    assert.equal(allocations, 0);
+    assert.equal(lists(), 1);
+  }
+});
 
 test('authenticated socket binds the checkpoint and acknowledgements to the advertised evaluator',async t=>{
   const {capability,evaluator}=fixture();

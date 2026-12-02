@@ -35,8 +35,7 @@ async function readCatalog(evaluator, child) {
         || cursors.size >= 32)) throw new Error('Invalid model page cursor');
     cursors.add(cursor);
   } while (cursor !== null);
-  if (!judgeAvailable || !found.size) throw new Error('Ares model prerequisites unavailable');
-  return {provider, bases: baseModels.filter(model => found.has(model))};
+  return {provider, bases: judgeAvailable ? baseModels.filter(model => found.has(model)) : []};
 }
 
 export class ServiceCapability {
