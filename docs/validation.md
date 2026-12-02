@@ -1,6 +1,66 @@
-# What was verified
+# Windows 0.171 validation
 
-## Current 0.167 source preview — local snapshot (2026-11-12)
+## 6.2 model update on Windows
+
+Restoration from the pinned archive reproduced Git tree `6b2b7818f3bf1d96b83f8d29625e4151b28a1226`, all 10,470 regular files, the link text and modes, and the 81 SQL migration byte sequences. The CLI and its four companions were built offline with the locked toolchain. The CLI SHA-256 is `e057c47ecf7969ff76422bab9730fc13d759de6226ce3e254408a7d991cd7df3`. On Desktop 26.1120.6357.0 the local protocol comparison and Doctor passed. Both public and profile-bound preflight runs checked 1,565 inputs each.
+
+The documented Windows npm suite passed 323 of 323 checks. With a loopback catalog offering only ordinary Sol 6.1 and Luna High, the launcher service initialized with zero eligible aliases. The compiled CLI completed one ordinary Sol 6.1 turn at Medium, with zero controller bindings and zero evaluator turns. Catalog and provider discovery errors still fail startup. For each new alias, the compiled CLI ran three loopback-provider scenarios. With Ares selected, the generating request stayed on its 6.2 base and applied High over a Medium baseline. With Ares explicitly disabled, alias selection was rejected. Choosing the ordinary base also completed at Medium without a controller checkpoint. The live Desktop picker and a real-provider response for these bytes require separate verification.
+
+In a separate catalog-only test, the installed CLI used the same loopback Astra input as the Ares positive control. With both step model switching and effort override enabled, it returned only the base model and opened no Ares controller connection. The Ares control returned both the base and its Ares alias. Neither catalog lookup sent a model request. The installed CLI also supports settings updates on an active turn, but its protocol specifies that a step already captured keeps its settings. See [Local Work on the same PC](compatibility.md#local-work-on-the-same-pc).
+
+## December 1 build before the 6.2 model update
+
+The Windows source reconstruction on 2026-12-01 matched all 10,470 regular files, the materialized link, Git modes and tree `1655bda41866fc5da61efd4e1c00095471540080`. The CLI source tests passed 18 controller scenarios, 11 attempt/stream tracing scenarios and one launch-preference scenario. These tests exercise real Rust code with local fixtures.
+
+The startup regression checks on Windows PowerShell and PowerShell 7 exercised a direct child, a hash mismatch and the expected NodeService chain. Source review verified that the launcher checks backend identity before recording success, and checks the same launch and invocation IDs across the pointer, receipt and status. For normal use, follow the README on a supported Windows PC with its existing settings. A separate test checks whether the CLI honors an explicit administrator block. We have not observed the final CLI under that machine policy.
+
+The first compiled CLI emitted the new notification over stdio but exported the upstream static schemas. Its local protocol verification failed before startup. Both CLI export commands read compressed archives embedded at compile time. The upstream generator regenerated those archives, the stable fixtures and Python SDK types. Compared with the installed Desktop, each regenerated profile adds the effort notification document and updates exactly three JSON aggregates. The generated Python model accepted the expected payload and associated it with its turn. Four invalid payloads were rejected.
+
+The installed Windows Desktop was also observed launching its app-server with a global configuration argument before the subcommand. The launcher now recognizes this form. On the running stock installation it identified the Desktop process, its NodeService child and that child's app-server. The stock executable matched the SHA-256 below. The standard Windows npm suite passed all 323 tests after the fix. This observation did not start an Ares Desktop session.
+
+## December 1 Windows CLI and SDK
+
+The Windows CLI SHA-256 is `ccbd9aff799f0e27a8b7d46eac0709f03db190dcefc83cf83b3f393d03c80881`. The installed Desktop's corresponding executable is `2a1ec3f1dd463fd30224be4c0c67d3fe83d3d863a3d7539ccad366952436d2aa`. The standard public npm test command passed all 323 tests on the local Windows host, with zero skipped or cancelled.
+
+Fresh TypeScript exports from both executables contained 798 versus 799 stable files and 968 versus 969 experimental files. Each candidate export added the notification type, its entries in two notification unions and its index export. Removing those insertions reproduced all other Desktop TypeScript bytes. In the internal JSON export, removing the one added event variant reproduced the full Desktop rollout schema, including the original compaction description and variant order. An intermediate build exposed a misplaced description. The final source attaches each description to its own event.
+
+The final executable passed the three local-provider scenarios described below. The locked Python SDK parsed the new notification from the positive turn and preserved the actual turn identifier and Medium-to-High change. Separate fixture inputs checked nullable `fromEffort`, the existing compaction notification and rejection of four invalid payloads. GUI and real-provider qualification require separate observations.
+
+The final CLI and four companions were bundled together from the verified build. Doctor and the Windows startup preflight passed with 1,565 verified inputs. The fresh stable JSON exports had 331 Desktop and 332 candidate schemas. The experimental exports had 483 and 484. Both profiles added the effort notification and changed three notification aggregates. Four upstream Rust regressions checked the generated fixtures and embedded exports. A separate GUI test bundle ran preflight with the same executable. The executable reported its Codex home, SQLite home, log directory and log database under the isolated test directory. No Desktop was started by either preflight.
+
+## Earlier CLI with a local synthetic provider
+
+The same 383,187,456-byte Windows CLI (SHA-256 `ce0a287559bf423ed76d981c5d004abfbcd8b0f47ecd0992bc8cecb9532e801e`) ran each scenario through its real stdio app-server with isolated data and a loopback provider and controller. All three returned a completed response and exited normally.
+
+| Scenario | Model selection | Observed generation |
+|---|---|---|
+| Ares enabled | The base and Sol 6.1-Ares both appeared. The alias was accepted. | One controller checkpoint and one applied capture. The notification and the effective outgoing request both selected High on that turn. |
+| Explicit user false | Only the base appeared. An explicit request for the Ares alias was rejected. | The base request completed at Medium with zero controller checkpoints. |
+| Ordinary model with Ares available | The base and alias appeared. The ordinary base was selected. | The ordinary request completed at Medium with no generation-time Ares contact. |
+
+The first positive check read the WebSocket warmup and generating request's top-level Medium baseline. Its assertion failed. The raw generating request carried a High `configuration_update`, matching the capture and the notification. The corrected fixture excludes `generate=false`, processes structured input updates in order and rejects ambiguous or uncorrelated response chains. This evidence covers the local wire protocol. It does not measure live provider internals, GUI selection or answer quality.
+
+## Historical source-preparation checkpoint (2026-12-01)
+
+At this checkpoint the preliminary input covered storage, protocol and tracing. Official upstream `ad9d659a8491fc5169a00dcf7b7e6ca8a87adf69`, patch `462193249bf9baeb664fb854f75b8f1eba135c196822ca8b668024b282f76665` and the 81-file CRLF overlay produce source identity `b920051fdc6906cb0330eff31993ae954dee1c6cea5f9f3632e3986f4291b532`. The complete Ares controller/model-selection port is not established. The following scopes are not interchangeable.
+
+| Scope | Result at source-preparation checkpoint |
+|---|---|
+| Existing public source restoration entrypoint | PASS: pinned official archive,10 patch paths,81 overlay files;10,462 regular files +1 materialized link; exact file contents/modes/tree `2f503f04fa1a59fe2dde3306b97f4a0d2b2e6810` |
+| New overlay/exact-protocol/companion focused regressions | 42 PASS/0 FAIL, synthetic/local; overlaps the default suite |
+| Default npm suite before pending launcher integration | 263 PASS/25 FAIL/0 SKIP (288 total);22 Windows PowerShell execution-policy refusals,2 CIM access-denied lifecycle fixtures,1 stale Desktop-version fixture; full suite is FAIL |
+| F979 predecessor CLI build | Historical private receipt: exit0,unchanged lock,F9790473…; separate from a build bound to this public whole lock |
+| Four companions | Historical private receipt belongs to earlier F150 CLI; same-final-source public qualification remains NOT_RUN |
+| Installed26.1120.6357 / F979 static contracts | Historical private reference: stable331/experimental483 exact equality; public rebuilt-binary binding NOT_RUN |
+| Full Ares feature port and same-turn control | NOT_RUN / not established by this preliminary source |
+| Public-lock five-binary wrapper/build/bundle | NOT_RUN |
+| Current public-layout GUI/model/provider/operating switch | NOT_RUN |
+| Exact new public-commit CI and new release/assets | NOT_RUN / no new release assigned |
+| Fresh-PC and physical Windows symlink support | NOT_RUN |
+
+Public regression results belong in the producing task evidence and must be updated only from actual runs of the final changed inputs. No general quality,latency,cost savings,binary reproducibility or independent full security-audit claim follows. Historical0.167 results below retain their source/date and do not qualify these bytes.
+
+## Historical 0.167 source preview — local snapshot (2026-11-12)
 
 Pinned upstream `d2c035639366e0bf2c316aa2065c24aabc12bcdc`, regular-file identity `b2c43e5c99f9d31e331224d0694f8bc22ebf7d059c7b65a45c3b24389629a2ab` and cumulative patch199paths/178modified/21new. Public source restoration passed for 9,930 regular files plus one separately checked materialized link, with exact contents, Git modes and restored tree `f9fc801dccf3f4de594c67250a353d817d77c178`. Physical Windows symlink creation is not established. Private Git history and build/runtime receipts are excluded.
 
@@ -118,7 +178,7 @@ The lock's `sourcePreparation.sourcePreparation` text records the initial prepar
 
 ## Revision 4: local build contract binding — 2026-10-26
 
-The native source and five compiled binaries are unchanged from revision 3. The public build path now validates full prepared source before/after compilation and runs the exact local contract verifier after bundling. Its historical proof is preserved. See [the supported procedure](build.md#bind-a-locally-built-candidate-to-its-actual-contract).
+The native source and five compiled binaries are unchanged from revision 3. The public build path now validates full prepared source before/after compilation and runs the exact local contract verifier after bundling. Its historical proof is preserved. See [the supported procedure](build.md#build-and-check-the-installed-desktop).
 
 - Final default package-script body: **158 PASS, 0 FAIL/skip**, including 21 local-proof regressions and 24 real setup/build-wrapper cases with synthetic tools (12 per PowerShell host). The existing startup fixture remains 106 checks per host. These counts overlap; do not sum them as separate full suites.
 - The local-proof fixtures cover a different binary SHA of the same synthetic source, rejection before validation, wrong source/upstream/version/Desktop identity, required-field/method changes, incomplete exports, export errors, candidate mutation, evidence conflict/tampering and the actual start function's rejection in both PowerShell hosts.

@@ -4,8 +4,8 @@ import {ContinuousService,validateContinuousCheckpoint} from '../../src/luna/con
 globalThis.fetch=async()=>{throw Error('Network forbidden in offline status tests');};
 const result=(effort='medium')=>({text:JSON.stringify({action:'recommend',effort,reason:'local fixture'})});
 function checkpoint(model='sol',id='S'){
-  const [selectionAlias,mainModel]={astra:['Astra-Jev','gpt-6-astra'],sol:['Sol-Jev','gpt-6-sol'],
-    sol61:['Sol61-Ares','gpt-6.1-sol']}[model];
+  const [selectionAlias,mainModel]={astra:['Astra 6.2-Ares','gpt-6.2-astra'],sol:['Sol 6.2-Ares','gpt-6.2-sol'],
+    terra:['Terra 6.1-Ares','gpt-6.1-terra']}[model];
   return {protocol:4,type:'checkpoint',selectionAlias,
     route:'luna-continuous-1',model:mainModel,threadId:id,turnId:'turn-'+id,step:1,connectionEpoch:'epoch-'+id,
     supportedEfforts:['medium','high','xhigh','max'],currentEffort:'high',inputRevision:1,
@@ -48,27 +48,27 @@ test('Luna availability fallback, cooldown, recovery and manual override remain 
 });
 test('Astra and Sol retain separate Main identities and simultaneous judgments',async()=>{
   const seen=[],s=new ContinuousService({evaluator:evaluator(async snap=>{
-    const model=JSON.parse(snap.input).state.model;seen.push(model);return result(model==='gpt-6-astra'?'high':'medium');
+    const model=JSON.parse(snap.input).state.model;seen.push(model);return result(model==='gpt-6.2-astra'?'high':'medium');
   })});
   const a=checkpoint('astra','A'),b=checkpoint(),ac=s.controller(a),bc=s.controller(b);
   try{
     const [ar,br]=await Promise.all([ac.handle(a),bc.handle(b)]);
     assert.deepEqual([ar.threadId,ar.effort,br.threadId,br.effort],['A','high','S','medium']);
-    assert.deepEqual(seen.sort(),['gpt-6-astra','gpt-6-sol']);
+    assert.deepEqual(seen.sort(),['gpt-6.2-astra','gpt-6.2-sol']);
   }finally{ac.close();bc.close();await s.close();}
 });
-test('Sol 6.1 checkpoint keeps its Main identity through the existing Luna evaluator',async()=>{
+test('Terra 6.1 checkpoint keeps its Main identity through the existing Luna evaluator',async()=>{
   const seen=[],s=new ContinuousService({evaluator:evaluator(async snap=>{
     seen.push(JSON.parse(snap.input).state.model);return result('high');
   })});
-  const p=checkpoint('sol61','S61');
+  const p=checkpoint('terra','T61');
   assert.doesNotThrow(()=>validateContinuousCheckpoint(p));
   assert.throws(()=>validateContinuousCheckpoint({...p,model:'gpt-6.1-astra'}),/Invalid continuous checkpoint/);
   const c=s.controller(p);
   try{
     const decision=await c.handle(p);
     assert.equal(decision.effort,'high');
-    assert.deepEqual(seen,['gpt-6.1-sol']);
+    assert.deepEqual(seen,['gpt-6.1-terra']);
     assert.equal(s.status().decisionSource,'llm/luna');
   }finally{c.close();await s.close();}
 });

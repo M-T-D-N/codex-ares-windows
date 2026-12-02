@@ -1,3 +1,4 @@
+import {baseModels} from '../selection/selection.mjs';
 import {performance} from 'node:perf_hooks';
 import {randomUUID,createHash} from 'node:crypto';
 import {evaluationInput,validateJudgment,validateRequiredEvidence} from './policy.mjs';
@@ -5,7 +6,7 @@ import {hash} from '../common/hash.mjs';
 const identity=p=>({protocol:4,threadId:p.threadId,turnId:p.turnId,step:p.step,connectionEpoch:p.connectionEpoch});
 const keyOf=p=>JSON.stringify([p.threadId,p.turnId,p.adviceBasis?.ownerId]);
 export function validateContinuousCheckpoint(p){
-  if(p?.protocol!==4||p.type!=='checkpoint'||!['gpt-6-astra','gpt-6-sol','gpt-6.1-sol','gpt-6.1-terra'].includes(p.model)
+  if(p?.protocol!==4||p.type!=='checkpoint'||!baseModels.includes(p.model)
     ||!['threadId','turnId','connectionEpoch'].every(k=>typeof p[k]==='string'&&p[k].length>0&&p[k].length<200)
     ||!Number.isSafeInteger(p.step)||p.step<1||!Array.isArray(p.supportedEfforts)
     ||!p.supportedEfforts.every(e=>typeof e==='string')||!p.adviceBasis?.ownerId
@@ -33,7 +34,7 @@ export class ContinuousService{
     if(t.connected||p.step<=t.lastStep)throw new Error('Duplicate owner or generation');
     t.connected=true;t.epoch=p.connectionEpoch;t.touched=now;
     const connection=new AbortController();
-    const close=()=>{connection.abort(new Error('Native connection closed'));t.connected=false;t.touched=this.clock();};
+    const close=()=>{if(connection.signal.aborted)return;connection.abort(new Error('Native connection closed'));t.connected=false;t.touched=this.clock();};
     return {handle:(message,signal)=>this.handle(t,message,AbortSignal.any([connection.signal,signal].filter(Boolean))),
       close};
   }

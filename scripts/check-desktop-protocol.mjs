@@ -54,7 +54,52 @@ function withoutReviewedInsertions(name,value){
  }
  return result;
 }
-export function compareProfile(desktop,candidate){
+const effort171Mode='ares-effort-notification-0.171';
+const effort171Files=['ServerNotification.json','codex_app_server_protocol.schemas.json','codex_app_server_protocol.v2.schemas.json'];
+function without171EffortNotification(name,value){
+ const result=structuredClone(value);
+ const remove171Method=(path,ref)=>{
+  const rows=at(result,path);
+  assert(Array.isArray(rows)&&rows.length===88,'Unexpected 0.171 notification inventory at /'+path.join('/'));
+  assert.deepEqual(rows[60],method(ref),'Unexpected 0.171 notification at /'+path.join('/')+'/60');
+  rows.splice(60,1);
+ };
+ if(name==='ServerNotification.json'){
+  removeExact(result,['definitions','ReasoningEffortUpdatedNotification'],notification);
+  remove171Method(['oneOf'],'#/definitions/ReasoningEffortUpdatedNotification');
+ }else if(name==='codex_app_server_protocol.schemas.json'){
+  removeExact(result,['definitions','v2','ReasoningEffortUpdatedNotification'],notificationDocument);
+  remove171Method(['definitions','ServerNotification','oneOf'],'#/definitions/v2/ReasoningEffortUpdatedNotification');
+ }else if(name==='codex_app_server_protocol.v2.schemas.json'){
+  removeExact(result,['definitions','ReasoningEffortUpdatedNotification'],notificationDocument);
+  remove171Method(['definitions','ServerNotification','oneOf'],'#/definitions/ReasoningEffortUpdatedNotification');
+ }
+ return result;
+}
+export function compareProfile(desktop,candidate,{comparisonMode='ares-additive-0.167'}={}){
+  if(comparisonMode==='exact-byte-identical'){
+    assert.deepEqual([...candidate.keys()].sort(),[...desktop.keys()].sort(),'Exact protocol inventory mismatch');
+    for(const [name,value]of desktop)assert.deepEqual(candidate.get(name),value,'Unexpected exact protocol difference: '+name);
+    return {checked:desktop.size,candidateOnly:[],different:[]};
+  }
+  if(comparisonMode===effort171Mode){
+    const ownOnly=[...candidate.keys()].filter(key=>!desktop.has(key)).sort();
+    assert.deepEqual([...desktop.keys()].filter(key=>!candidate.has(key)),[],'Candidate lacks Desktop schema files');
+    assert.deepEqual(ownOnly,['v2/ReasoningEffortUpdatedNotification.json'],'Unexpected 0.171 candidate-only protocol files');
+    assert.deepEqual(candidate.get(ownOnly[0]),notificationDocument,'Unexpected 0.171 notification schema');
+    for(const name of effort171Files)assert(desktop.has(name),'Desktop lacks reviewed 0.171 protocol file: '+name);
+    for(const [name,a]of desktop){
+      if(effort171Files.includes(name)){
+        const path=name==='ServerNotification.json'?['oneOf']:['definitions','ServerNotification','oneOf'];
+        const rows=at(a,path);
+        assert(Array.isArray(rows)&&rows.length===87,'Unexpected Desktop 0.171 notification inventory');
+        assert.equal(at(rows[60],['properties','method','enum'])[0],'thread/compacted','Unexpected Desktop 0.171 insertion boundary');
+      }
+      assert.deepEqual(without171EffortNotification(name,candidate.get(name)),a,'Unexpected 0.171 protocol difference: '+name);
+    }
+    return {checked:desktop.size,candidateOnly:ownOnly,different:[...effort171Files].sort()};
+  }
+  assert.equal(comparisonMode,'ares-additive-0.167','Unreviewed protocol comparison mode');
   const ownOnly=[...candidate.keys()].filter(key=>!desktop.has(key)).sort();
   assert.deepEqual([...desktop.keys()].filter(key=>!candidate.has(key)),[],'Candidate lacks Desktop schema files');
   assert.deepEqual(ownOnly,['v2/ReasoningEffortUpdatedNotification.json'],'Unexpected candidate-only protocol files');
@@ -68,6 +113,22 @@ export function compareProfile(desktop,candidate){
     rows.push({path:name,equal:JSON.stringify(a)===JSON.stringify(b)});
   }
   return {checked:rows.length,candidateOnly:ownOnly,different:rows.filter(row=>!row.equal).map(row=>row.path).sort()};
+}
+export function compareExportProfile(desktop,candidate,{comparisonMode='ares-additive-0.167',profile}={}){
+ const compared=compareProfile(desktop.files,candidate.files,{comparisonMode});
+ if(comparisonMode==='exact-byte-identical')assert.deepEqual(candidate.inventory,desktop.inventory,'Exact raw schema inventories differ: '+profile);
+ if(comparisonMode===effort171Mode){
+  const expected={stable:331,experimental:483}[profile];
+  assert(expected,'Explicit stable or experimental 0.171 profile required');
+  assert.equal(desktop.inventory.length,expected,'Incomplete Desktop 0.171 schema inventory: '+profile);
+  assert.equal(candidate.inventory.length,expected+1,'Incomplete candidate 0.171 schema inventory: '+profile);
+  const original=new Map(desktop.inventory.map(row=>[row.path,row]));
+  for(const row of candidate.inventory){
+   if(row.path==='v2/ReasoningEffortUpdatedNotification.json'||effort171Files.includes(row.path))continue;
+   assert.deepEqual(row,original.get(row.path),'Untouched 0.171 schema bytes changed: '+row.path);
+  }
+ }
+ return {...compared,desktop:{sha256:desktop.sha256,files:desktop.inventory},candidate:{sha256:candidate.sha256,files:candidate.inventory}};
 }
 export async function schemaFiles(root){
   const state=await lstat(root);assert(state.isDirectory()&&!state.isSymbolicLink(),'Schema root must be an ordinary directory');
@@ -88,20 +149,33 @@ export async function schemaFiles(root){
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const {values}=parseArgs({options:Object.fromEntries(['evidence','desktop-native','candidate-native','out'].map(key=>[key,{type:'string'}]))});
   assert(Object.values(values).length===4,'Supply exact evidence/native/output paths');
+  const lock=JSON.parse(await readFile(new URL('../patches/codex/upstream.lock.json',import.meta.url),'utf8'));
+  let desktopReference=null;
+  if(lock.desktop.schemaComparison===effort171Mode){
+    assert.equal(lock.nativeVersion,'codex-cli 0.171.0-alpha.13.2','Unreviewed effort-notification native version');
+    assert.equal(lock.desktop.observedPackageVersion,'26.1120.6357.0','Unreviewed effort-notification Desktop package');
+    const entry=lock.desktop.protocolEvidence;
+    assert.equal(entry.path,'patches/codex/desktop-26.1120.6357.0.protocol.json','Unreviewed Desktop reference path');
+    const bytes=await readFile(new URL('../'+entry.path,import.meta.url));
+    assert.equal(hash(bytes),entry.sha256,'Pinned Desktop reference hash mismatch');
+    desktopReference=JSON.parse(bytes);
+    assert.equal(desktopReference.packageVersion,lock.desktop.observedPackageVersion,'Pinned Desktop reference package mismatch');
+    assert.equal(hash(await readFile(resolve(values['desktop-native']))),desktopReference.desktopNative.sha256,'Pinned Desktop binary mismatch');
+  }
   const profiles={};
   for(const name of ['stable','experimental']){
     const desktop=await schemaFiles(join(values.evidence,'schema-desktop-'+name));
     const candidate=await schemaFiles(join(values.evidence,'schema-candidate-'+name));
-    profiles[name]={...compareProfile(desktop.files,candidate.files),desktop:{sha256:desktop.sha256,files:desktop.inventory},candidate:{sha256:candidate.sha256,files:candidate.inventory}};
+    if(desktopReference)assert.deepEqual(desktop.inventory,desktopReference.profiles[name].desktop.files,'Desktop export differs from pinned 0.171 inventory: '+name);
+    profiles[name]=compareExportProfile(desktop,candidate,{comparisonMode:lock.desktop.schemaComparison,profile:name});
   }
-  const lock=JSON.parse(await readFile(new URL('../patches/codex/upstream.lock.json',import.meta.url),'utf8'));
   const version=p=>execFileSync(resolve(p),['--version'],{encoding:'utf8',windowsHide:true,timeout:10000}).trim();
   const candidateVersion=version(values['candidate-native']);
   assert.equal(candidateVersion,lock.nativeVersion,'Candidate native version differs from source lock');
-  const proof={schema:1,status:'static_text_contract_checked',packageVersion:lock.desktop.observedPackageVersion,displayVersion:lock.desktop.observedVersion,
+  const proof={schema:1,status:'static_text_contract_checked',schemaComparison:lock.desktop.schemaComparison??'ares-additive-0.167',packageVersion:lock.desktop.observedPackageVersion,displayVersion:lock.desktop.observedVersion,
     desktopNative:{version:version(values['desktop-native']),sha256:hash(await readFile(values['desktop-native']))},
     candidateNative:{version:candidateVersion,sha256:hash(await readFile(values['candidate-native'])),sourceIdentity:lock.sourcePreparation.sourceContentSha256},profiles,
-    limitations:['Static schemas are not GUI/provider acceptance.','Optional Ares modelContextWindow and effort-update notification are intentionally projected for comparison.','Physical Windows symlink acceptance and current-account policy behavior are separate.'],guiAcceptance:'NOT_RUN',modelCalls:0};
+    limitations:['Static schemas are not GUI/provider acceptance.',lock.desktop.schemaComparison===effort171Mode?'Only the exact 0.171 effort-update notification is projected; all other contracts and untouched file bytes remain exact.':lock.desktop.schemaComparison==='exact-byte-identical'?'No Ares protocol extensions are projected; exact contract equality does not establish Ares feature completeness.':'Optional Ares modelContextWindow and effort-update notification are intentionally projected for comparison.','Physical Windows symlink acceptance and current-account policy behavior are separate.'],guiAcceptance:'NOT_RUN',modelCalls:0};
   await writeFile(resolve(values.out),JSON.stringify(proof,null,2)+'\n',{flag:'wx'});
   console.log(JSON.stringify({status:proof.status,profiles:Object.fromEntries(Object.entries(profiles).map(([name,p])=>[name,{checked:p.checked,different:p.different}])),guiAcceptance:'NOT_RUN',modelCalls:0}));
 }

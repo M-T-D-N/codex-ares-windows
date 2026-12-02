@@ -12,8 +12,9 @@ function Parse-Source($path){
   if($errors.Count){throw ($errors|Out-String)}
   return $ast
 }
+. (Join-Path (Split-Path -Parent $StartFile) 'backend-discovery.ps1')
 $statusAst=Parse-Source $StatusFile
-foreach($name in @('Get-RecordedStartMilliseconds','Test-RecordedIdentity','Get-StateFreshness')){
+foreach($name in @('Get-StateFreshness')){
   $fn=$statusAst.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name},$true)
   Check ($null -ne $fn) ('missing function '+$name)
   Invoke-Expression $fn.Extent.Text
@@ -21,15 +22,15 @@ foreach($name in @('Get-RecordedStartMilliseconds','Test-RecordedIdentity','Get-
 $startAst=Parse-Source $StartFile
 $mainTry=$startAst.EndBlock.Statements | Where-Object {$_ -is [Management.Automation.Language.TryStatementAst]} | Select-Object -First 1
 Check ($null -ne $mainTry) 'startup failures must reach the packaged completion handler'
-foreach($name in @('Assert-AresDesktopProtocolIdentity','Resolve-AresNodePath','Get-AresCompletionPath','Write-AresLaunchCompletion','Wait-AresLaunchCompletion','Get-AresProcessStartMilliseconds','Test-AresProcessIdentity','Confirm-AresLaunchIdentity')) {
+foreach($name in @('Assert-AresDesktopProtocolIdentity','Resolve-AresNodePath','Get-AresCompletionPath','Write-AresLaunchCompletion','Wait-AresLaunchCompletion','Confirm-AresLaunchIdentity')) {
   $fn=$startAst.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name},$true)
   Check ($null -ne $fn) ('missing function '+$name)
   Invoke-Expression $fn.Extent.Text
 }
 $script:completionWait=(Get-Command Wait-AresLaunchCompletion).ScriptBlock
-Check ($startAst.Extent.Text.Contains('$observedBackendIdentity=$null')) 'public launcher starts backend continuity observation empty'
-Check ($startAst.Extent.Text.Contains('Test-AresProcessIdentity $observedBackendIdentity $backend[0]')) 'public launcher compares complete backend identity on repeated observation'
-Check ($startAst.Extent.Text -match '(?s)\$observedBackendIdentity=\$backend\[0\]\s+continue') 'first or replaced backend is observed again before success'
+Check ($startAst.Extent.Text.Contains('$observedBackendChain=$null')) 'public launcher starts backend continuity observation empty'
+Check ($startAst.Extent.Text.Contains('Test-AresBackendChainIdentity $observedBackendChain $observation.chain')) 'public launcher compares complete backend identity on repeated observation'
+Check ($startAst.Extent.Text -match '(?s)\$observedBackendChain=\$observation\.chain\s+continue') 'first or replaced backend is observed again before success'
 
 $statements=$mainTry.Body.Statements
 $versionSelection=$statements | Where-Object {$_ -is [Management.Automation.Language.AssignmentStatementAst] -and $_.Left.Extent.Text -eq '$validatedPackageVersion'} | Select-Object -First 1
@@ -48,7 +49,7 @@ Check $rejected 'unvalidated registered MSIX version is rejected'
 
 # The exact current candidate is a version gate fixture, not GUI/protocol acceptance.
 $candidateLock=Get-Content -LiteralPath (Join-Path (Split-Path -Parent (Split-Path -Parent $StartFile)) 'patches/codex/upstream.lock.json') -Raw | ConvertFrom-Json
-Check ($candidateLock.desktop.observedPackageVersion -ceq '26.1106.6628.0') 'current candidate pins one exact registered Desktop version'
+Check ($candidateLock.desktop.observedPackageVersion -ceq '26.1120.6357.0') 'current candidate pins one exact registered Desktop version'
 Check ($candidateLock.desktop.candidateAcceptance.status -in @('STATIC_CONTRACT_PASS_LIVE_ACCEPTANCE_NOT_RUN','FRESH_LOCAL_PROOF_REQUIRED_BEFORE_START')) 'only historical static evidence or a fresh-proof requirement is accepted, never GUI acceptance'
 if($candidateLock.desktop.candidateAcceptance.status -ceq 'FRESH_LOCAL_PROOF_REQUIRED_BEFORE_START'){
   Check ($candidateLock.candidateAcceptance.guiProvider -ceq 'NOT_RUN') 'fresh-proof requirement preserves explicit GUI non-acceptance'
@@ -62,15 +63,19 @@ if($candidateLock.desktop.candidateAcceptance.status -ceq 'FRESH_LOCAL_PROOF_REQ
     Check ($reference.candidateNative.version -ceq $candidateLock.nativeVersion) 'current reference uses the locked native version'
   }
 }
-Validate-PackageVersion '26.1106.6628.0' $candidateLock.desktop
+Validate-PackageVersion '26.1120.6357.0' $candidateLock.desktop
 Check $true 'exact candidate version passes only the existing version branch'
 Check ($startAst.Extent.Text.Contains('Assert-AresDesktopProtocolIdentity $repoRoot $package $compat $candidateManifest.native.path')) 'native fingerprint validation precedes activation'
-foreach($other in @('26.1013.4894.0','26.1016.6573.0','26.1016.61520','26.1016.8120.0','26.1016.62342','26.1016.8622.1','26.1017.1.0','26.1016.8622.0','26.1021.3705.1','26.1021.3705.0','26.1023.6123.0','26.1023.6123.1','26.1023.6621.0','26.1023.6621.1','26.1027.3384.0','26.1027.3384.1','26.1027.3385.0','26.1103.4239.1','26.1103.4240.0','26.1103.4239.0','26.1103.7773.0','26.1106.6628.1','26.1106.6629.0')) {
+foreach($other in @('26.1013.4894.0','26.1016.6573.0','26.1016.61520','26.1016.8120.0','26.1016.62342','26.1016.8622.1','26.1017.1.0','26.1016.8622.0','26.1021.3705.1','26.1021.3705.0','26.1023.6123.0','26.1023.6123.1','26.1023.6621.0','26.1023.6621.1','26.1027.3384.0','26.1027.3384.1','26.1027.3385.0','26.1103.4239.1','26.1103.4240.0','26.1103.4239.0','26.1103.7773.0','26.1106.6628.0','26.1106.6628.1','26.1106.6629.0','26.1120.6357.1','26.1120.6358.0','26.1120.5083.0')) {
   $rejected=$false;try{Validate-PackageVersion $other $candidateLock.desktop}catch{$rejected=$true}
   Check $rejected 'previous, adjacent and future Desktop versions remain rejected'
 }
 
 $route=$statements | Where-Object {$_ -is [Management.Automation.Language.IfStatementAst] -and $_.Clauses[0].Item1.Extent.Text -match 'not.*PreflightOnly.*not.*PackagedLaunch'} | Select-Object -First 1
+foreach($other in @('26.1106.6628.0','26.1120.6356.0','26.1120.6357.1')) {
+  $rejected=$false;try{Validate-PackageVersion $other $candidateLock.desktop}catch{$rejected=$true}
+  Check $rejected 'previous release and unverified neighboring versions are rejected'
+}
 Check ($null -ne $route) 'package routing branch missing'
 function Invoke-CommandInDesktopPackage {
   param($PackageFamilyName,$AppId,$Command,[Alias('Args')][string]$ArgumentLine,[switch]$PreventBreakaway)
@@ -80,16 +85,16 @@ function Invoke-CommandInDesktopPackage {
   Check $match.Success 'dispatch carries an exact invocation identifier'
   $id=$match.Groups[1].Value
   if($script:dispatchStatus -ne 'missing') {
-    if($script:omitIdentity){Write-AresLaunchCompletion $repoRoot $id $script:dispatchStatus 'synthetic dispatch result' -ExpectedNativePath $script:fixtureNative -ExpectedDesktopPath $script:fixtureDesktopPath}
-    else{$script:runFixture.invocationId=$id;$script:runFixture|ConvertTo-Json -Depth 8|Set-Content -LiteralPath (Join-Path $script:fixtureRun 'run.json') -Encoding utf8;Write-AresLaunchCompletion $repoRoot $id $script:dispatchStatus 'synthetic dispatch result' $script:observedDesktop $script:observedBackend $script:fixtureRun -ExpectedNativePath $script:fixtureNative -ExpectedDesktopPath $script:fixtureDesktopPath}
+    if($script:omitIdentity){Write-AresLaunchCompletion $repoRoot $id $script:dispatchStatus 'synthetic dispatch result' -ExpectedNativePath $script:fixtureNative -ExpectedDesktopPath $script:fixtureDesktopPath -Middle $script:observedMiddle}
+    else{$script:runFixture.invocationId=$id;Save-FixtureRun;Write-AresLaunchCompletion $repoRoot $id $script:dispatchStatus 'synthetic dispatch result' $script:observedDesktop $script:observedBackend $script:fixtureRun -ExpectedNativePath $script:fixtureNative -ExpectedDesktopPath $script:fixtureDesktopPath -Middle $script:observedMiddle}
   }
 }
 function Get-CimInstance {
-  param($ClassName,$Filter,$ErrorAction)
+  param($ClassName,$Filter,$OperationTimeoutSec,$ErrorAction)
   if($Filter -eq 'ProcessId = 100') {return $script:observedDesktop}
   if($Filter -eq 'ProcessId = 101') {return $script:observedBackend}
   if($Filter -eq 'ProcessId = 90') {if($script:failLauncherAfterOpen -and $script:openingRequested){return $null};return $script:observedLauncher}
-  if($Filter -eq "Name = 'codex.exe'") {return $script:observedBackend}
+  if($Filter -like "(Name = 'ChatGPT.exe'*") {return @($script:observedDesktop,$script:observedMiddle,$script:observedBackend) | Where-Object {$null -ne $_}}
   throw 'Unexpected fixture process query'
 }
 function Start-Process {param($FilePath) $script:openingRequested=$true}
@@ -107,20 +112,34 @@ function Capture-Route([bool]$PreflightOnly,[bool]$PackagedLaunch,[int]$WaitForD
 }
 $testTemp=if($env:ARES_TEST_TEMP){$env:ARES_TEST_TEMP}else{Join-Path (Split-Path -Parent $PSScriptRoot) 'build/test-temp'}
 New-Item -ItemType Directory -Path $testTemp -Force | Out-Null
-$script:fixtureRoot=Join-Path $testTemp ('desktop-startup-'+[guid]::NewGuid().ToString('N'))
+$script:fixtureRoot=Join-Path ([IO.Path]::GetFullPath($testTemp)) ('desktop-startup-'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path (Join-Path $script:fixtureRoot 'node with spaces') -Force | Out-Null
 $script:fixtureNode=Join-Path $script:fixtureRoot 'node with spaces/node.exe'
 # An inert leaf checks path validation/quoting only; it is never executed.
 Set-Content -LiteralPath $script:fixtureNode -Value 'synthetic executable path fixture' -Encoding ascii
 $script:fixtureNative=Join-Path $script:fixtureRoot 'bundle/codex.exe'
-$script:fixtureDesktopPath='C:\Program Files\Fixture Desktop\ChatGPT.exe'
-$script:observedDesktop=[pscustomobject]@{ProcessId=100;ParentProcessId=90;CreationDate='2026-10-16T00:00:00.1234560Z';ExecutablePath=$script:fixtureDesktopPath;CommandLine='"C:\Program Files\Fixture Desktop\ChatGPT.exe"'}
-$script:observedBackend=[pscustomobject]@{ProcessId=101;ParentProcessId=100;CreationDate='2026-10-16T00:00:01.1234560Z';ExecutablePath=$script:fixtureNative;CommandLine='candidate app-server --fixture'}
+$script:fixtureDesktopPath=Join-Path $script:fixtureRoot 'package/app/ChatGPT.exe'
+New-Item -ItemType Directory -Path (Split-Path -Parent $script:fixtureDesktopPath),(Split-Path -Parent $script:fixtureNative) -Force | Out-Null
+[IO.File]::WriteAllText($script:fixtureDesktopPath,'inert Desktop bytes')
+[IO.File]::WriteAllText($script:fixtureNative,'inert candidate bytes')
+$script:fixtureSession=[Diagnostics.Process]::GetCurrentProcess().SessionId
+$script:observedDesktop=[pscustomobject]@{ProcessId=100;ParentProcessId=90;CreationDate='2026-10-16T00:00:00.1234560Z';ExecutablePath=$script:fixtureDesktopPath;CommandLine=('"'+$script:fixtureDesktopPath+'"');SessionId=$script:fixtureSession}
+$script:observedMiddle=[pscustomobject]@{ProcessId=102;ParentProcessId=100;CreationDate='2026-10-16T00:00:00.800Z';ExecutablePath=$script:fixtureDesktopPath;CommandLine=('"'+$script:fixtureDesktopPath+'" --type=utility --utility-sub-type=node.mojom.NodeService');SessionId=$script:fixtureSession}
+$script:observedBackend=[pscustomobject]@{ProcessId=101;ParentProcessId=102;CreationDate='2026-10-16T00:00:01.1234560Z';ExecutablePath=$script:fixtureNative;CommandLine=('"'+$script:fixtureNative+'" app-server --fixture');SessionId=$script:fixtureSession}
 $script:fixtureRun=Join-Path $script:fixtureRoot 'run-fixture'
 New-Item -ItemType Directory -Path $script:fixtureRun | Out-Null
-$script:observedLauncher=[pscustomobject]@{ProcessId=90;ParentProcessId=80;CreationDate='2026-10-16T00:00:00.001Z';ExecutablePath=$script:fixtureNode;CommandLine='node src/launch.mjs --fixture'}
-$runReceipt=[ordered]@{invocationId=$null;supervisor=@{pid=90;argv=@($script:fixtureNode,(Join-Path $script:fixtureRoot 'src/launch.mjs'))};manifestPath=(Join-Path $script:fixtureRoot 'bundle/candidate.json');desktop=@{pid=100};processIdentities=@($script:observedDesktop,$script:observedLauncher)}
+$script:observedLauncher=[pscustomobject]@{ProcessId=90;ParentProcessId=80;CreationDate='2026-10-16T00:00:00.001Z';ExecutablePath=$script:fixtureNode;CommandLine='node src/launch.mjs --fixture';SessionId=$script:fixtureSession}
+$bindingPath=Join-Path $script:fixtureRoot 'binding.json'
+@{packageVersion='26.1120.6357.0';desktop=@{path=$script:fixtureDesktopPath;sha256=(Get-FileHash $script:fixtureDesktopPath).Hash.ToLowerInvariant()}} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $bindingPath -Encoding utf8
+@{native=@{path='bundle/codex.exe';sha256=(Get-FileHash $script:fixtureNative).Hash.ToLowerInvariant()}} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $script:fixtureRoot 'bundle/candidate.json') -Encoding utf8
+function Get-AppxPackage {param($Name,$ErrorAction);[pscustomobject]@{InstallLocation=(Join-Path $script:fixtureRoot 'package');Version=[version]'26.1120.6357.0'}}
+$runReceipt=[ordered]@{status='starting';startedAt='2026-10-16T00:00:00Z';launchId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';statusPath=(Join-Path $script:fixtureRun 'status.json');bindingPath=$bindingPath;invocationId=$null;supervisor=@{pid=90;argv=@($script:fixtureNode,(Join-Path $script:fixtureRoot 'src/launch.mjs'))};manifestPath=(Join-Path $script:fixtureRoot 'bundle/candidate.json');desktop=@{pid=100};processIdentities=@($script:observedDesktop,$script:observedLauncher)}
 $script:runFixture=$runReceipt
+function Save-FixtureRun {
+  $script:runFixture | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $script:fixtureRun 'run.json') -Encoding utf8
+  @{time=[datetimeoffset]::UtcNow.ToString('o');launchId=$script:runFixture.launchId;invocationId=$script:runFixture.invocationId} | ConvertTo-Json | Set-Content -LiteralPath $script:runFixture.statusPath -Encoding utf8
+  @{runDir=$script:fixtureRun;receiptPath=(Join-Path $script:fixtureRun 'run.json');statusPath=$script:runFixture.statusPath;launchId=$script:runFixture.launchId;invocationId=$script:runFixture.invocationId} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $script:fixtureRoot 'current-run.json') -Encoding utf8
+}
 $runReceipt|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $script:fixtureRun 'run.json') -Encoding utf8
 try {
   $realNode=Resolve-AresNodePath '' $false
@@ -181,16 +200,16 @@ try {
   $rejected=$false;try{Capture-Route $false $false 0}catch{$rejected=$_.Exception.Message -match 'outcome UNKNOWN.*completion was not observed'}
   Check $rejected 'child that never starts cannot produce parent success'
   $lateId=[regex]::Match($captured.args,'-InvocationId ([a-f0-9]{32})(?: |$)').Groups[1].Value
-  $script:runFixture.invocationId=$lateId;$script:runFixture|ConvertTo-Json -Depth 8|Set-Content -LiteralPath (Join-Path $script:fixtureRun 'run.json') -Encoding utf8
-  Write-AresLaunchCompletion $script:fixtureRoot $lateId 'candidate_backend_verified' 'late synthetic success' $script:observedDesktop $script:observedBackend $script:fixtureRun -ExpectedNativePath $script:fixtureNative -ExpectedDesktopPath $script:fixtureDesktopPath
+  $script:runFixture.invocationId=$lateId;Save-FixtureRun
+  Write-AresLaunchCompletion $script:fixtureRoot $lateId 'candidate_backend_verified' 'late synthetic success' $script:observedDesktop $script:observedBackend $script:fixtureRun -ExpectedNativePath $script:fixtureNative -ExpectedDesktopPath $script:fixtureDesktopPath -Middle $script:observedMiddle
   Check ($rejected -and $script:dispatchCount -eq $dispatchBeforeTimeout+1) 'late child completion does not relaunch or reverse the returned UNKNOWN outcome'
   $foreignId=[guid]::NewGuid().ToString('N')
-  $rejected=$false;try{Write-AresLaunchCompletion $script:fixtureRoot $foreignId 'candidate_backend_verified' 'foreign invocation' $script:observedDesktop $script:observedBackend $script:fixtureRun -ExpectedNativePath $script:fixtureNative -ExpectedDesktopPath $script:fixtureDesktopPath}catch{$rejected=$_.Exception.Message -match 'UNKNOWN.*invocation'}
+  $rejected=$false;try{Write-AresLaunchCompletion $script:fixtureRoot $foreignId 'candidate_backend_verified' 'foreign invocation' $script:observedDesktop $script:observedBackend $script:fixtureRun -ExpectedNativePath $script:fixtureNative -ExpectedDesktopPath $script:fixtureDesktopPath -Middle $script:observedMiddle}catch{$rejected=$_.Exception.Message -match 'UNKNOWN.*invocation'}
   Check $rejected 'success producer rejects a different invocation before publication'
   Check (-not (Test-Path -LiteralPath (Get-AresCompletionPath $script:fixtureRoot $foreignId))) 'invalid producer leaves no success completion'
   $id=[guid]::NewGuid().ToString('N');$notBefore=[datetimeoffset]::UtcNow
   $path=Get-AresCompletionPath $script:fixtureRoot $id
-  Write-AresLaunchCompletion $script:fixtureRoot $id 'candidate_already_running' 'existing candidate verified' $script:observedDesktop $script:observedBackend $script:fixtureRun -ExpectedNativePath $script:fixtureNative -ExpectedDesktopPath $script:fixtureDesktopPath
+  Write-AresLaunchCompletion $script:fixtureRoot $id 'candidate_already_running' 'existing candidate verified' $script:observedDesktop $script:observedBackend $script:fixtureRun -ExpectedNativePath $script:fixtureNative -ExpectedDesktopPath $script:fixtureDesktopPath -Middle $script:observedMiddle
   $duplicateRejected=$false;try{Write-AresLaunchCompletion $script:fixtureRoot $id 'failed' 'must not overwrite'}catch{$duplicateRejected=$true}
   Check $duplicateRejected 'existing completion is never overwritten'
   Check ((Wait-AresLaunchCompletion $path $id $notBefore 0).status -eq 'candidate_already_running') 'confirmed already-running candidate is accepted'
@@ -204,7 +223,7 @@ try {
       if($variant -eq 'pid-reuse'){$script:observedLauncher.CreationDate='2026-10-16T01:00:00Z'}else{$script:observedLauncher.CommandLine='node unrelated.js'}
     }
     $badId=[guid]::NewGuid().ToString('N');$rejected=$false
-    try{Write-AresLaunchCompletion $script:fixtureRoot $badId 'candidate_already_running' 'invalid launcher' $script:observedDesktop $script:observedBackend $script:fixtureRun -ExpectedNativePath $script:fixtureNative -ExpectedDesktopPath $script:fixtureDesktopPath}catch{$rejected=$_.Exception.Message -match 'UNKNOWN.*launcher'}
+    try{Write-AresLaunchCompletion $script:fixtureRoot $badId 'candidate_already_running' 'invalid launcher' $script:observedDesktop $script:observedBackend $script:fixtureRun -ExpectedNativePath $script:fixtureNative -ExpectedDesktopPath $script:fixtureDesktopPath -Middle $script:observedMiddle}catch{$rejected=$_.Exception.Message -match 'UNKNOWN.*launcher'}
     $script:observedLauncher=$savedLauncher
     Check $rejected 'producer rejects missing or replaced launcher'
     Check (-not (Test-Path -LiteralPath (Get-AresCompletionPath $script:fixtureRoot $badId))) 'invalid launcher cannot publish success'
@@ -330,7 +349,8 @@ try {
     $openBranch=$statements | Where-Object {$_ -is [Management.Automation.Language.IfStatementAst] -and $_.Clauses[0].Item1.Extent.Text -ceq '$existing.Count -gt 0'} | Select-Object -First 1
     Check ($null -ne $openBranch) 'production existing-candidate branch is available'
     $currentPath=Join-Path $script:fixtureRoot 'current-run.json'
-    @{receiptPath=(Join-Path $script:fixtureRun 'run.json')}|ConvertTo-Json|Set-Content -LiteralPath $currentPath -Encoding utf8
+    Save-FixtureRun
+    $package=Get-AppxPackage -Name OpenAI.Codex
     $existing=@($script:observedDesktop);$ContextTraceThreadId=$null
     $candidateManifest=[pscustomobject]@{native=[pscustomobject]@{path=$script:fixtureNative}};$desktopPath=$script:fixtureDesktopPath
     $InvocationId=[guid]::NewGuid().ToString('N');$completionPath=Get-AresCompletionPath $repoRoot $InvocationId;$launch=$null
@@ -347,6 +367,48 @@ try {
     Check $survivor.HasExited 'owned child exited naturally'
     $survivor.Dispose()
   }
+  # Run the actual final observation branch and its packaged failure handler.
+  $matchedBranch=$mainTry.Find({param($n)
+    $n -is [Management.Automation.Language.IfStatementAst] -and
+    $n.Clauses[0].Item1.Extent.Text.StartsWith('$observation.state') -and
+    $n.Extent.Text.Contains('$launch.verifiedAt=')
+  },$true)
+  Check ($null -ne $matchedBranch) 'production activation publication branch is available'
+  $savedParent=$script:observedBackend.ParentProcessId
+  $fixtureManifest=Join-Path $repoRoot 'bundle/candidate.json'
+  $savedManifest=[IO.File]::ReadAllBytes($fixtureManifest)
+  try {
+    foreach($mode in @('direct','wrong-hash','node-service')){
+      $script:observedBackend.ParentProcessId=if($mode -eq 'direct'){$script:observedDesktop.ProcessId}else{$savedParent}
+      [IO.File]::WriteAllBytes($fixtureManifest,$savedManifest)
+      if($mode -eq 'wrong-hash'){
+        $bad=Get-Content -LiteralPath $fixtureManifest -Raw | ConvertFrom-Json
+        $bad.native.sha256='0'*64
+        $bad | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $fixtureManifest -Encoding utf8
+      }
+      $InvocationId=[guid]::NewGuid().ToString('N')
+      $script:runFixture.invocationId=$InvocationId;Save-FixtureRun
+      $run=$script:fixtureRun;$receipt=$script:runFixture;$activationAttempted=$true
+      $completionPath=Get-AresCompletionPath $repoRoot $InvocationId
+      $launchPath=Join-Path $repoRoot ('fixture-activation-'+$mode+'.json')
+      $launch=[ordered]@{status='starting';runDir=$run}
+      $observation=Read-AresBackendObservation $desktopPath $script:fixtureNative ''
+      $observedBackendChain=$observation.chain
+      $rejected=$false
+      try {& ([scriptblock]::Create('try {'+$matchedBranch.Extent.Text+'} '+$catch)) | Out-Null}catch{$rejected=$true}
+      $activationResult=Get-Content -LiteralPath $launchPath -Raw | ConvertFrom-Json
+      $completionResult=Get-Content -LiteralPath $completionPath -Raw | ConvertFrom-Json
+      if($mode -eq 'node-service'){
+        Check (-not $rejected -and $completionResult.status -ceq 'candidate_backend_verified' -and $activationResult.status -ceq $completionResult.status) 'verified NodeService produces matching success receipts'
+      }else{
+        Check ($rejected -and $completionResult.status -ceq 'unknown' -and $activationResult.status -ceq 'backend_not_verified' -and -not $activationResult.verifiedAt) ('rejected '+$mode+' never publishes a successful activation')
+      }
+    }
+  } finally {
+    $script:observedBackend.ParentProcessId=$savedParent
+    [IO.File]::WriteAllBytes($fixtureManifest,$savedManifest)
+    $activationAttempted=$false
+  }
   $InvocationId=[guid]::NewGuid().ToString('N');$completionPath=Get-AresCompletionPath $repoRoot $InvocationId;$launch=$null
   $statement='$unknown=[InvalidOperationException]::new(''abandoned fixture outcome'');$unknown.Data[''AresOutcome'']=''UNKNOWN'';throw $unknown'
   try{& ([scriptblock]::Create('try {'+$statement+'} '+$catch))}catch{}
@@ -358,23 +420,23 @@ try {
 $when=[datetimeoffset]'2026-09-28T01:02:03.1234560Z'
 $expected=[pscustomobject]@{ProcessId=12;ParentProcessId=34;ExecutablePath='C:\fixture.exe';CommandLine='fixture --app';CreationDate=('/Date('+$when.ToUnixTimeMilliseconds()+')/')}
 $actual=[pscustomobject]@{ProcessId=12;ParentProcessId=34;ExecutablePath='C:\fixture.exe';CommandLine='fixture --app';CreationDate=$when}
-Check (Test-RecordedIdentity $expected $actual) 'WinPS millisecond receipt matches CIM sub-millisecond timestamp'
+Check (Test-AresProcessIdentity $expected $actual) 'WinPS millisecond receipt matches CIM sub-millisecond timestamp'
 $expected.CreationDate=$when.ToString('o')
-Check (Test-RecordedIdentity $expected $actual) 'ISO identity supported'
+Check (Test-AresProcessIdentity $expected $actual) 'ISO identity supported'
 $expected.CreationDate=$when.ToOffset([timespan]::FromHours(9)).ToString('o')
-Check (Test-RecordedIdentity $expected $actual) 'timezone-equivalent identity supported'
+Check (Test-AresProcessIdentity $expected $actual) 'timezone-equivalent identity supported'
 $actual.CreationDate=$when.AddMilliseconds(1)
-Check (-not(Test-RecordedIdentity $expected $actual)) 'PID reuse with different timestamp rejected'
+Check (-not(Test-AresProcessIdentity $expected $actual)) 'PID reuse with different timestamp rejected'
 $actual.CreationDate=$when;$actual.CommandLine='fixture --different'
-Check (-not(Test-RecordedIdentity $expected $actual)) 'different command line rejected'
+Check (-not(Test-AresProcessIdentity $expected $actual)) 'different command line rejected'
 $actual.CommandLine='fixture --app';$actual.ParentProcessId=35
-Check (-not(Test-RecordedIdentity $expected $actual)) 'different parent rejected'
+Check (-not(Test-AresProcessIdentity $expected $actual)) 'different parent rejected'
 $actual.ParentProcessId=34;$actual.ExecutablePath='C:\other.exe'
-Check (-not(Test-RecordedIdentity $expected $actual)) 'different executable rejected'
+Check (-not(Test-AresProcessIdentity $expected $actual)) 'different executable rejected'
 $actual.ExecutablePath='C:\fixture.exe';$expected.CreationDate='invalid'
-Check (-not(Test-RecordedIdentity $expected $actual)) 'invalid timestamp rejected'
+Check (-not(Test-AresProcessIdentity $expected $actual)) 'invalid timestamp rejected'
 $actual.CommandLine=$null
-Check (-not(Test-RecordedIdentity $expected $actual)) 'missing process identity rejected'
+Check (-not(Test-AresProcessIdentity $expected $actual)) 'missing process identity rejected'
 $receipt=[pscustomobject]@{status='starting';startedAt=$when.AddMinutes(-1).ToString('o')}
 $state=[pscustomobject]@{time=$when.AddSeconds(-2).ToString('o')}
 Check ((Get-StateFreshness $receipt $state $true $true $true $true $when) -eq 'current') 'fresh matching processes are current'

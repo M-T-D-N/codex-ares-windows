@@ -1,5 +1,12 @@
 # 변경 내역
 
+## 0.1.0-preview.6 / Codex 0.171.0-alpha.13.2
+
+- Astra Ares, Sol Ares, Sol 6.1-Ares를 Astra 6.2-Ares와 Sol 6.2-Ares로 교체합니다. Terra 6.1-Ares는 유지합니다. 이전 선택이 저장된 대화를 재개할 때는 새 모델을 선택하세요.
+- Desktop 26.1120.6357.0에서 공급자가 제공하는 모델 목록을 확인하고, Ares 모델 선택 시점에 사용 가능 여부를 다시 검사합니다. 사용자가 강도를 변경하면 늦게 도착한 평가 결과보다 우선합니다.
+- 런처는 Desktop → NodeService → 후보 app-server의 신원과 해시를 확인한 뒤 시작 성공을 기록합니다. 상태 조회는 포인터·영수증·상태의 실행 ID 두 개를 모두 대조합니다.
+- 일반 소스 파일 10,470개와 링크 1개의 내용과 Git 모드를 복원하고, 배포된 SQL 81개의 원래 바이트를 유지합니다. 실제 시험 결과와 미검증 범위는 [검증 기록](validation.md)에 있습니다.
+
 ## 0.1.0-preview.5 / Codex0.167.0-alpha.4.1 (2026-11-12)
 
 공식 upstream `d2c035639366e0bf2c316aa2065c24aabc12bcdc`, Desktop26.1106.6628.0과 source identity `b2c43e5c99f9d31e331224d0694f8bc22ebf7d059c7b65a45c3b24389629a2ab`를 고정합니다. 모듈식 sandbox 복구·retained-reader guard·새 provider/account-history 계약과 Ares generation 제어를 보존했습니다. 공개 소스9,930 regular file과 materialized link1개의 내용·Git mode·tree 복원이 통과했습니다. 기본 npm280/0/0, public lock에 결속한 동일5종 cached build, bundle1561·fresh stable326/experimental474 proof·Doctor·preflight도 통과했습니다. 별도 private 동일-native 자동 재시작과 인증된 서비스 초기화2회가 성공했으며, 공개 layout GUI/provider·새 PC 수용과 구분합니다. 정확한 게시 커밋 CI는 날짜가 고정된 게시 전 snapshot에서 NOT_RUN이고 실제 결과는 Release에서 확인합니다. 이전 자산과 source-validation은 당시 identity로 보존합니다.

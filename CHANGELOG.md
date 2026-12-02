@@ -1,4 +1,11 @@
-# What changed
+# Changes
+
+## 0.1.0-preview.6 / Codex 0.171.0-alpha.13.2
+
+- Replace Astra Ares, Sol Ares and Sol 6.1-Ares with Astra 6.2-Ares and Sol 6.2-Ares. Terra 6.1-Ares remains available. Choose a current model when resuming a conversation with a retired selection.
+- Port provider-scoped model selection and per-generation effort control to Desktop 26.1120.6357.0. Selection rechecks current availability and a late decision yields to user changes.
+- Verify the Desktop → NodeService → candidate app-server chain before recording launch success. Status compares the launch and invocation identifiers in all three run records.
+- Restore 10,470 regular source files, the materialized link and exact Git modes. Preserve 81 deployed SQL migration byte sequences. See [validation](docs/validation.md) for executed scenarios and limits.
 
 ## 0.1.0-preview.5 / Codex0.167.0-alpha.4.1 (2026-11-12)
 
