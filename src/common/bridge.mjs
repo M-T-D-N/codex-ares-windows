@@ -13,7 +13,7 @@ export function frame(value) {
   return Buffer.concat([header,body]);
 }
 export class PilotBridge {
-  constructor({socketPath,tcp,record=()=>{},controllerForCheckpoint,capability}) {
+  constructor({socketPath,tcp,record=()=>{},controllerForCheckpoint,capability,retainCapability}) {
     if(typeof controllerForCheckpoint!=='function')throw new Error('Generation controller required');
     if(tcp) {
       if(socketPath || tcp.host!=='127.0.0.1' || !Number.isInteger(tcp.port)
@@ -23,7 +23,7 @@ export class PilotBridge {
     } else if(typeof socketPath!=='string' || !socketPath || process.platform==='win32') {
       throw new Error('Windows requires the explicit authenticated loopback transport');
     }
-    Object.assign(this,{socketPath,tcp,record,controllerForCheckpoint,capability});
+    Object.assign(this,{socketPath,tcp,record,controllerForCheckpoint,capability,retainCapability});
     this.sockets=new Set();this.owners=new Set();
   }
   async start() {
@@ -32,7 +32,7 @@ export class PilotBridge {
       const abort=new AbortController();
       let buffer=Buffer.alloc(0),processing=false,owner=null,controller=null,failed=false;
       let authenticated=!this.tcp;
-      let advertised=null;
+      let advertised=null,releaseCapability=null;
       let challenge=null;
       const fail=(error)=>{
         if(failed)return;
@@ -91,10 +91,16 @@ export class PilotBridge {
         if(this.capability && p?.type==='capability-query-v2'){
           if(!this.tcp || !validUuid(p.challenge) || Object.keys(p).length!==3
             || p.launchId!==this.capability.launchId)throw new Error('Invalid capability query');
-          if (!owner) {
+          if (!owner && !releaseCapability) {
             try { advertised=await this.capability.refresh(); } catch { advertised=null; }
           }
           const ready=!!advertised?.bases.length && this.capability.current()===advertised;
+          // A native fallback may use this authenticated connection without a checkpoint.
+          // A discovery-only socket releases its hold as soon as the query client closes.
+          if (ready && !releaseCapability && this.retainCapability) {
+            if (failed || abort.signal.aborted || socket.destroyed) throw new Error('Connection closed during discovery');
+            releaseCapability=this.retainCapability();
+          }
           return {type:'capability',protocol:2,challenge:p.challenge,ready,launchId:p.launchId,
             provider:ready?advertised.provider:null,serviceEpoch:ready?advertised.serviceEpoch:null,
             controllerEpoch:ready?advertised.controllerEpoch:null,bases:ready?advertised.bases:[]};
@@ -140,6 +146,7 @@ export class PilotBridge {
       socket.on('close',()=>{
         clearTimeout(authTimer);abort.abort(Object.assign(new Error('Native connection closed'),{category:'native_connection_closed'}));this.sockets.delete(socket);
         if(owner)this.owners.delete(owner);
+        releaseCapability?.();
         if(controller?.close)void Promise.resolve(controller.close()).catch(()=>this.record({type:"controller_close_failed",owner}));
       });
     });

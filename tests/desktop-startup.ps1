@@ -49,7 +49,7 @@ Check $rejected 'unvalidated registered MSIX version is rejected'
 
 # The exact current candidate is a version gate fixture, not GUI/protocol acceptance.
 $candidateLock=Get-Content -LiteralPath (Join-Path (Split-Path -Parent (Split-Path -Parent $StartFile)) 'patches/codex/upstream.lock.json') -Raw | ConvertFrom-Json
-Check ($candidateLock.desktop.observedPackageVersion -ceq '26.1218.5643.0') 'current candidate pins one exact registered Desktop version'
+Check ($candidateLock.desktop.observedPackageVersion -ceq '26.1218.6710.0') 'current candidate pins one exact registered Desktop version'
 if ($candidateLock.desktop.candidateAcceptance.status -ceq 'HOLD_PENDING_NATIVE_AND_DESKTOP_PROOF') {
   Check ($candidateLock.candidateAcceptance.status -ceq 'HOLD') 'unbound isolated candidate remains on hold'
   Check ($candidateLock.candidateAcceptance.guiProvider -ceq 'NOT_RUN') 'unbound candidate has no GUI acceptance'
@@ -69,8 +69,10 @@ if($candidateLock.desktop.candidateAcceptance.status -ceq 'FRESH_LOCAL_PROOF_REQ
     Check ($reference.candidateNative.version -ceq $candidateLock.nativeVersion) 'current reference uses the locked native version'
   }
 }
-Validate-PackageVersion '26.1218.5643.0' $candidateLock.desktop
+Validate-PackageVersion '26.1218.6710.0' $candidateLock.desktop
 Check $true 'exact candidate version passes only the existing version branch'
+Check ($reference.packageVersion -ceq '26.1218.6710.0' -and $reference.desktopNative.version -ceq 'codex-cli 0.180.0-alpha.5.1') 'registered Desktop and measured CLI match'
+Check ($reference.desktopNative.sha256 -ceq '354298e06c4272b6e5413bfd0554bc8f35e7862bc0dabe432909948964751beb') 'exact installed CLI hash is pinned'
 Check ($startAst.Extent.Text.Contains('Assert-AresDesktopProtocolIdentity $repoRoot $package $compat $candidateManifest.native.path')) 'native fingerprint validation precedes activation'
 foreach($other in @('26.1013.4894.0','26.1016.6573.0','26.1016.61520','26.1016.8120.0','26.1016.62342','26.1016.8622.1','26.1017.1.0','26.1016.8622.0','26.1021.3705.1','26.1021.3705.0','26.1023.6123.0','26.1023.6123.1','26.1023.6621.0','26.1023.6621.1','26.1027.3384.0','26.1027.3384.1','26.1027.3385.0','26.1103.4239.1','26.1103.4240.0','26.1103.4239.0','26.1103.7773.0','26.1106.6628.0','26.1106.6628.1','26.1106.6629.0','26.1120.6357.1','26.1120.6358.0','26.1120.5083.0')) {
   $rejected=$false;try{Validate-PackageVersion $other $candidateLock.desktop}catch{$rejected=$true}
@@ -78,7 +80,7 @@ foreach($other in @('26.1013.4894.0','26.1016.6573.0','26.1016.61520','26.1016.8
 }
 
 $route=$statements | Where-Object {$_ -is [Management.Automation.Language.IfStatementAst] -and $_.Clauses[0].Item1.Extent.Text -match 'not.*PreflightOnly.*not.*PackagedLaunch'} | Select-Object -First 1
-foreach($other in @('26.1106.6628.0','26.1120.6357.0','26.1209.2769.0','26.1209.2770.1','26.1209.2770.0','26.1209.4106.0','26.1209.4107.1','26.1209.4108.0','26.1209.4107.0','26.1218.5642.0','26.1218.5643.1','26.1218.5644.0')) {
+foreach($other in @('26.1106.6628.0','26.1120.6357.0','26.1209.2769.0','26.1209.2770.1','26.1209.2770.0','26.1209.4106.0','26.1209.4107.1','26.1209.4108.0','26.1209.4107.0','26.1218.6709.0','26.1218.6710.1','26.1218.6711.0','26.1218.5643.0','26.1218.5642.0','26.1218.5643.1','26.1218.5644.0')) {
   $rejected=$false;try{Validate-PackageVersion $other $candidateLock.desktop}catch{$rejected=$true}
   Check $rejected 'previous release and unverified neighboring versions are rejected'
 }
@@ -136,9 +138,9 @@ $script:fixtureRun=Join-Path $script:fixtureRoot 'run-fixture'
 New-Item -ItemType Directory -Path $script:fixtureRun | Out-Null
 $script:observedLauncher=[pscustomobject]@{ProcessId=90;ParentProcessId=80;CreationDate='2026-10-16T00:00:00.001Z';ExecutablePath=$script:fixtureNode;CommandLine='node src/launch.mjs --fixture';SessionId=$script:fixtureSession}
 $bindingPath=Join-Path $script:fixtureRoot 'binding.json'
-@{packageVersion='26.1120.6357.0';desktop=@{path=$script:fixtureDesktopPath;sha256=(Get-FileHash $script:fixtureDesktopPath).Hash.ToLowerInvariant()}} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $bindingPath -Encoding utf8
+@{packageVersion='26.1218.6710.0';desktop=@{path=$script:fixtureDesktopPath;sha256=(Get-FileHash $script:fixtureDesktopPath).Hash.ToLowerInvariant()}} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $bindingPath -Encoding utf8
 @{native=@{path='bundle/codex.exe';sha256=(Get-FileHash $script:fixtureNative).Hash.ToLowerInvariant()}} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $script:fixtureRoot 'bundle/candidate.json') -Encoding utf8
-function Get-AppxPackage {param($Name,$ErrorAction);[pscustomobject]@{InstallLocation=(Join-Path $script:fixtureRoot 'package');Version=[version]'26.1120.6357.0'}}
+function Get-AppxPackage {param($Name,$ErrorAction);[pscustomobject]@{InstallLocation=(Join-Path $script:fixtureRoot 'package');Version=[version]'26.1218.6710.0'}}
 $runReceipt=[ordered]@{status='starting';startedAt='2026-10-16T00:00:00Z';launchId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';statusPath=(Join-Path $script:fixtureRun 'status.json');bindingPath=$bindingPath;invocationId=$null;supervisor=@{pid=90;argv=@($script:fixtureNode,(Join-Path $script:fixtureRoot 'src/launch.mjs'))};manifestPath=(Join-Path $script:fixtureRoot 'bundle/candidate.json');desktop=@{pid=100};processIdentities=@($script:observedDesktop,$script:observedLauncher)}
 $script:runFixture=$runReceipt
 function Save-FixtureRun {

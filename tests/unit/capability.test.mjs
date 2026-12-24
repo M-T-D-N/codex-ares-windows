@@ -272,3 +272,60 @@ for (const [reason, efforts] of [
     assert.equal(retire.mock.calls[0].arguments[1], 'idle');
   });
 }
+
+test('native fallback before any checkpoint retains one epoch until the socket closes', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  syntheticCatalog(t,{realIdleTimer:true});
+  const launchId=randomUUID(), token=randomUUID();
+  const service=await startServices({binary:'not-started.exe',evaluatorCwd:process.cwd(),
+    token,launchId,record:()=>{}});
+  t.after(()=>service.close());
+  const evaluator=service.luna.evaluator;
+  const retire=t.mock.method(evaluator,'retire',async state=>{state.exited=true;});
+  let disconnect;
+  const send=await openSocket(service.bridge,{after:fn=>{disconnect=fn;}});
+  await authenticate(send,launchId,token);
+  assert.equal(evaluator.child.turnOwners??0,0);
+  const query=()=>send({type:'capability-query-v2',launchId,challenge:randomUUID()});
+  const first=await query();
+  assert.equal(first.ready,true);
+  for(let i=0;i<2;i++){
+    t.mock.timers.tick(evaluator.idleMs+1);
+    assert.equal(retire.mock.callCount(),0);
+    const next=await query();
+    assert.equal(next.ready,true);
+    assert.equal(next.controllerEpoch,first.controllerEpoch);
+    assert.equal(evaluator.child.turnOwners,1);
+    assert.equal(service.bridge.owners.size,0);
+  }
+  const closed=once([...service.bridge.sockets][0],'close');
+  disconnect();
+  await closed;
+  assert.equal(evaluator.child.turnOwners,0);
+  t.mock.timers.tick(evaluator.idleMs+1);
+  assert.equal(retire.mock.callCount(),1);
+});
+
+test('disconnect while discovering cannot strand a hold on the child', async t => {
+  syntheticCatalog(t);
+  const launchId=randomUUID(), token=randomUUID();
+  const service=await startServices({binary:'not-started.exe',evaluatorCwd:process.cwd(),
+    token,launchId,record:()=>{}});
+  t.after(()=>service.close());
+  let disconnect,resolveRefresh,markStarted;
+  const started=new Promise(resolve=>{markStarted=resolve;});
+  const pending=new Promise(resolve=>{resolveRefresh=resolve;});
+  const cap=service.bridge.capability;
+  t.mock.method(cap,'refresh',()=>{markStarted();return pending;});
+  const send=await openSocket(service.bridge,{after:fn=>{disconnect=fn;}});
+  await authenticate(send,launchId,token);
+  const closed=once([...service.bridge.sockets][0],'close');
+  const reply=send({type:'capability-query-v2',launchId,challenge:randomUUID()}).catch(()=>null);
+  await started;
+  disconnect();
+  await closed;
+  resolveRefresh(cap.current());
+  await reply;
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(service.luna.evaluator.child.turnOwners??0,0);
+});

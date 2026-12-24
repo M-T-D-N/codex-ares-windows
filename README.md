@@ -12,7 +12,7 @@ Ares adds adaptive reasoning effort to four choices in Codex Desktop on Windows.
 
 ## Install and start
 
-This source preview targets **Codex Desktop 26.1218.5643.0 x64** and native **0.180.0**. Use Windows x64, Git, Node 22 or later with npm, and the x64 Visual Studio C++ tools. The build uses pinned Rust and Cargo 1.99.1. Use a short checkout and Cargo cache path as described in the [build guide](docs/build.md). From the extracted project directory, run these commands in PowerShell.
+This source preview targets **Codex Desktop 26.1218.6710.0 x64** and native **0.180.0**. Use Windows x64, Git, Node 22 or later with npm, and the x64 Visual Studio C++ tools. The build uses pinned Rust and Cargo 1.99.1. Use a short checkout and Cargo cache path as described in the [build guide](docs/build.md). From the extracted project directory, run these commands in PowerShell.
 
 ```powershell
 npm run setup

@@ -20,10 +20,13 @@ $chain=(Observe @($root,$middle,$backend,$exec)).chain
 Check ($chain -and $chain.middle.ProcessId -eq 11 -and $chain.kind -eq 'candidate') 'bounded NodeService candidate chain'
 $direct=Clone $backend;$direct.ParentProcessId=10
 Check ((Observe @($root,$direct,$exec)).chain.middle -eq $null) 'legacy direct app-server'
-Check (-not(Test-AresOperationalBackendChain (Observe @($root,$direct)).chain '26.1120.6357.0')) '26.1120 direct-child diagnostic cannot qualify for operational acceptance'
-Check (Test-AresOperationalBackendChain $chain '26.1218.5643.0') 'reviewed 0.180 Desktop accepts a verified NodeService chain'
-Check (-not(Test-AresOperationalBackendChain (Observe @($root,$direct)).chain '26.1218.5643.0')) '0.180 direct child is diagnostic only'
-Check (-not(Test-AresOperationalBackendChain $chain '26.1218.5643.1')) 'unreviewed package rejected even with a middle process'
+Check (-not(Test-AresOperationalBackendChain (Observe @($root,$direct)).chain '26.1218.6710.0')) '26.1218 direct-child diagnostic cannot qualify for operational acceptance'
+foreach($other in @('26.1120.6357.0','26.1218.5643.0','26.1218.6709.0','26.1218.6711.0')){
+  Check (-not(Test-AresOperationalBackendChain $chain $other)) 'a valid process chain cannot qualify an unreviewed package'
+}
+Check (Test-AresOperationalBackendChain $chain '26.1218.6710.0') 'reviewed 0.180 Desktop accepts a verified NodeService chain'
+Check (-not(Test-AresOperationalBackendChain (Observe @($root,$direct)).chain '26.1218.6710.0')) '0.180 direct child is diagnostic only'
+Check (-not(Test-AresOperationalBackendChain $chain '26.1218.6710.1')) 'unreviewed package rejected even with a middle process'
 $stock=Clone $backend;$stock.ExecutablePath=$stockPath;$stock.CommandLine='"'+$stockPath+'" app-server'
 Check ((Observe @($root,$middle,$stock,$exec)).kind -eq 'installed-stock') 'installed stock classified independently'
 foreach($argsText in @('-c example=1 app-server --analytics-default-enabled','--config "example=two words" -c another=3 app-server','--config=first=1 -csecond=2 app-server')) {
@@ -111,7 +114,7 @@ try {
   foreach($p in @($root,$middle,$backend,$supervisor)){$p.SessionId=$testSession}
   $global:AresBackendTestState.rows=@($root,$middle,$backend);$global:AresBackendTestState.denied=$false;$global:AresBackendTestState.replaceMiddle=$false;$global:AresBackendTestState.census=0
   $global:AresBackendTestState.fixture=$fixture;$global:AresBackendTestState.supervisor=$supervisor
-  function Get-AppxPackage {param($Name,$ErrorAction);[pscustomobject]@{InstallLocation=(Join-Path $global:AresBackendTestState.fixture 'package');Version=[version]'26.1120.6357.0'}}
+  function Get-AppxPackage {param($Name,$ErrorAction);[pscustomobject]@{InstallLocation=(Join-Path $global:AresBackendTestState.fixture 'package');Version=[version]'26.1218.6710.0'}}
   function Get-CimInstance {
     param($ClassName,$Filter,$OperationTimeoutSec,$ErrorAction)
     if($global:AresBackendTestState.denied){throw [UnauthorizedAccessException]::new('synthetic denied SECRET')}
@@ -138,7 +141,7 @@ try {
   Check ($result.backendKind -eq 'installed-stock' -and -not $result.candidateVerified) 'no receipt reports installed stock'
   $global:AresBackendTestState.rows[2]=$backend
   $bindingPath=Join-Path $fixture 'binding.json'
-  $binding=@{packageVersion='26.1120.6357.0';desktop=@{path=$desktopPath;sha256=(Get-FileHash $desktopPath).Hash.ToLowerInvariant()}}
+  $binding=@{packageVersion='26.1218.6710.0';desktop=@{path=$desktopPath;sha256=(Get-FileHash $desktopPath).Hash.ToLowerInvariant()}}
   $binding | ConvertTo-Json | Set-Content $bindingPath -Encoding utf8
   $runDir=Join-Path $fixture 'run-fixture';$receiptPath=Join-Path $runDir 'run.json';$statusPath=Join-Path $runDir 'status.json'
   $receipt=[pscustomobject]@{status='starting';startedAt='2026-12-01T00:00:04Z';manifestPath=$manifestPath;bindingPath=$bindingPath;invocationId=('a'*32);launchId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';statusPath=$statusPath;
@@ -196,7 +199,7 @@ try {
   $diagnostic=Clone $backend;$diagnostic.ParentProcessId=10
   $global:AresBackendTestState.rows=@($root,$diagnostic)
   $result=& $statusFile | ConvertFrom-Json
-  Check ($result.backendKind -eq 'candidate' -and $result.backendTopology -eq 'direct-child-diagnostic' -and -not $result.candidateVerified -and -not $result.operationalBackendEligible) '26.1120 direct-child remains visible without READY equivalence'
+  Check ($result.backendKind -eq 'candidate' -and $result.backendTopology -eq 'direct-child-diagnostic' -and -not $result.candidateVerified -and -not $result.operationalBackendEligible) '26.1218 direct-child remains visible without READY equivalence'
   $global:AresBackendTestState.rows=@($root,$middle,$backend)
   $receipt.processIdentities=@($root,$supervisor | ForEach-Object {$p=Clone $_;$p.PSObject.Properties.Remove('SessionId');$p})
   $receipt | ConvertTo-Json -Depth 12 | Set-Content $receiptPath -Encoding utf8
@@ -223,7 +226,7 @@ try {
   $global:AresBackendTestState.rows=@($root,$direct)
   $directLaunch=Clone $launch;$directLaunch.backend=$direct;$directLaunch.middle=$null
   $rejected=$false;try{Confirm-AresLaunchIdentity $directLaunch $fixture $candidatePath $desktopPath}catch{$rejected=$true}
-  Check $rejected '26.1120 direct chain cannot publish successful start completion'
+  Check $rejected '26.1218 direct chain cannot publish successful start completion'
   $global:AresBackendTestState.rows=@($root,$middle,$backend)
   $bad=Clone $launch;$bad.invocationId='b'*32
   $rejected=$false;try{Confirm-AresLaunchIdentity $bad $fixture $candidatePath $desktopPath}catch{$rejected=$true}

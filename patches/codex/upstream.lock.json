@@ -85,7 +85,6 @@
   "sourcePreparation": {
     "sourceContentSha256": "234786d00db3c1854bea32dbbc5ab339ed51742879bc7e0300fecdbc3fdad422",
     "nativeFileCount": 11367,
-    "reviewedPredecessorIdentity": "154fc82eb439b5bfa07d6c4df66d436811e7628d430572e72a7dc2af1e4369e8",
     "lineEndingOverlay": {
       "path": "patches/codex/crlf-overlay-evidence.json",
       "sha256": "f81001894b484566aa73af4d05d86b6fa7fe9f2fa823b064f2fc5616c4849e75",
@@ -107,16 +106,16 @@
   "baseTree": "50f6bb9acd1de7aaf1275b376b4755e9282883d3",
   "restoredTree": "124b2972e2dd887a17589499d90e0a64926c3601",
   "desktop": {
-    "observedPackageVersion": "26.1218.5643.0",
-    "observedVersion": "26.1218.5643.0",
+    "observedPackageVersion": "26.1218.6710.0",
+    "observedVersion": "26.1218.6710.0",
     "candidateAcceptance": {
       "status": "FRESH_LOCAL_PROOF_REQUIRED_BEFORE_START"
     },
     "schemaComparison": "ares-effort-notification-0.180",
     "sourceProtocolBaseline": {
-      "packageVersion": "26.1218.5643.0",
-      "desktopNativeVersion": "codex-cli 0.180.0-alpha.5",
-      "desktopNativeSha256": "572ad2b9778a2ff7c793b82321290502dcc518dd933d9f24af27bf520535c024",
+      "packageVersion": "26.1218.6710.0",
+      "desktopNativeVersion": "codex-cli 0.180.0-alpha.5.1",
+      "desktopNativeSha256": "354298e06c4272b6e5413bfd0554bc8f35e7862bc0dabe432909948964751beb",
       "profiles": {
         "stable": {
           "desktop": "e153423ea161574dd01f875ebef57ab1717b71af90f83939440a7d8271fedd22",
@@ -129,15 +128,8 @@
       }
     },
     "protocolEvidence": {
-      "path": "patches/codex/desktop-26.1218.5643.0.protocol.json",
-      "sha256": "289889de0d6c416d6b063a6b19eeade6da2a59c908f9e2f584c1209881ab3dc6"
-    },
-    "protocolSourceReview": {
-      "schema": 1,
-      "upstream": "cc8ab2ea5654c15673ca3095fee461c88429a0c3",
-      "referenceSourceIdentity": "154fc82eb439b5bfa07d6c4df66d436811e7628d430572e72a7dc2af1e4369e8",
-      "sourceIdentity": "234786d00db3c1854bea32dbbc5ab339ed51742879bc7e0300fecdbc3fdad422",
-      "patchSha256": "7fa353996cf0735a49f49035c4cfd104289903062a86e6217d045c5c1e7d3a2f"
+      "path": "patches/codex/desktop-26.1218.6710.0.protocol.json",
+      "sha256": "076e8983279bb859898e7f9048c1aac2d91e5814dacff802150ccceda8f92dfa"
     }
   },
   "candidateAcceptance": {

@@ -12,7 +12,7 @@ Ares는 Codex Desktop에서 선택한 메인 모델을 유지하면서 생성 �
 
 ## 설치와 실행
 
-대상은 **Windows x64, Codex Desktop 26.1218.5643.0, 네이티브 0.180.0**입니다. Git, Node 22 이상과 npm, Visual Studio x64 C++ 도구가 필요합니다. Rust와 Cargo는 1.99.1로 고정합니다. [빌드 안내](docs/build.md)에 따라 소스와 Cargo 캐시의 경로를 짧게 지정하세요. 소스 압축을 푼 프로젝트 폴더에서 PowerShell로 실행하세요.
+대상은 **Windows x64, Codex Desktop 26.1218.6710.0, 네이티브 0.180.0**입니다. Git, Node 22 이상과 npm, Visual Studio x64 C++ 도구가 필요합니다. Rust와 Cargo는 1.99.1로 고정합니다. [빌드 안내](docs/build.md)에 따라 소스와 Cargo 캐시의 경로를 짧게 지정하세요. 소스 압축을 푼 프로젝트 폴더에서 PowerShell로 실행하세요.
 
 ```powershell
 npm run setup

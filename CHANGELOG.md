@@ -2,9 +2,9 @@
 
 ## 0.1.0-preview.7 / Codex 0.180.0
 
-- Keep the authenticated evaluator alive for a bound turn, including steps that fall back before evaluation. Idle retirement resumes after the last turn and flight finish.
+- Keep the evaluator alive from the first ready capability query, even if native fallback skips every checkpoint. Release the hold when the authenticated socket closes. Idle retirement resumes after the last connection and evaluation finish.
 - Respect manual effort before controller discovery and when a settings change races a failed refresh. Keep the existing task, policy and controller identity checks.
-- The upstream version, supported Desktop, aliases and SQL bytes are unchanged. See [validation](docs/validation.md) for the separate preview.6 live trial and correction tests. This correction does not resume development.
+- Target only Windows x64 Desktop 26.1218.6710.0 with its measured CLI 0.180.0-alpha.5.1. The upstream source version, aliases and SQL bytes are unchanged. See [validation](docs/validation.md) for the separate preview.6 live trial and correction tests. This correction does not resume development.
 
 ## 0.1.0-preview.6 / Codex 0.180.0
 

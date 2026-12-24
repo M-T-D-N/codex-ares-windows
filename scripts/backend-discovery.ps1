@@ -146,7 +146,7 @@ function Test-AresOperationalBackendChain($Chain,[string]$PackageVersion) {
   if(-not $Chain -or $Chain.kind -ne 'candidate'){return $false}
   # This installed version routes app-server through its NodeService utility.
   # Direct children remain observable for historical diagnosis only.
-  if($PackageVersion -cnotin @('26.1120.6357.0','26.1218.5643.0')){return $false}
+  if($PackageVersion -cne '26.1218.6710.0'){return $false}
   return $null -ne $Chain.middle
 }
 function Resolve-AresCurrentRunFiles([string]$Root,$Current) {

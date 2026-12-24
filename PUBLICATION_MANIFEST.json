@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "selfExcludedFromHashes": true,
-  "sourceFileCountIncludingManifest": 114,
+  "sourceFileCountIncludingManifest": 115,
   "pilotDocument": "docs/pilot-results.md",
   "pilotDataOrReplayHarnessIncluded": false,
   "nativeBase": "cc8ab2ea5654c15673ca3095fee461c88429a0c3",
@@ -10,7 +10,7 @@
   "runtimeDependencies": "Pinned gpt-tokenizer installed by setup; no dependency tree distributed",
   "binaryDistribution": false,
   "qualification": "Preview.7 maintenance correction. Local Windows tests with simulated providers. The live Desktop trial belongs to preview.6. No fresh PC trial or independent line-by-line native patch audit. See docs/validation.md.",
-  "sourceSnapshotSha256": "3c1bbb8643bf92833b18fa5d9531843e197f3745a773120efd4397bf2582b375",
+  "sourceSnapshotSha256": "322f576646d1e1bdb176248187aa3203d508468d36ff57ea8304ad53de8c6e65",
   "sourceSnapshotMethod": "sha256(sorted POSIX path + NUL + file sha256 + LF), excludes publication manifest",
   "files": [
     {
@@ -40,8 +40,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "bytes": 18519,
-      "sha256": "d8beab97d953a711590502db69e60474319090c0b5013aeee88011c864f7117b"
+      "bytes": 18665,
+      "sha256": "f9d3abfea09eb7c17a7c4a2a78b3b3a1843f51142f12c56bebcde9fb08e57e31"
     },
     {
       "path": "LICENSE",
@@ -51,22 +51,22 @@
     {
       "path": "README.ja.md",
       "bytes": 419,
-      "sha256": "6483c7aadb0020063452384c1ab49fce0b8679db7495bd365c6d4b4e6af3cb13"
+      "sha256": "b7bb19a2b3bc3304c02883bee470f09e85d1e3a42fa77f059fa6614707624e92"
     },
     {
       "path": "README.ko.md",
       "bytes": 4069,
-      "sha256": "a36dd20fd691aa5e7b0ea7150017817a257221e17b3b0308c20bda51a8ce6416"
+      "sha256": "aa55966fbcddb4e128d31feb985b822587ac377e377c4e96140aa7f030aeeb12"
     },
     {
       "path": "README.md",
       "bytes": 3915,
-      "sha256": "bbfc338afda34979ee833bcd61a00eec814866790bbb21f0c02d8ee079e05d1b"
+      "sha256": "8f567b177b5da8cf0ed7dbc51473fe1d6ea3a99da17206fc1b0397931396f12a"
     },
     {
       "path": "README.zh-CN.md",
       "bytes": 304,
-      "sha256": "a266f2a48059f2ea82aca1bea2f3b3f768a05084b00ced78e833427bcde4ab59"
+      "sha256": "5b72856782ac7d2b39ce5b3a491bb3cda5376a9a112f066d405dd43bcd75d305"
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
@@ -95,13 +95,13 @@
     },
     {
       "path": "docs/changes.ko.md",
-      "bytes": 17223,
-      "sha256": "495789c95f7fb5cc8fd5e756a3c0dd429388c10da949750a982aa3e9d0d2dc80"
+      "bytes": 17361,
+      "sha256": "edb4dab9566adde8fd676b881cdad2d998aea7a67d7bf67cb9a11363788e1037"
     },
     {
       "path": "docs/compatibility.md",
-      "bytes": 2052,
-      "sha256": "acceb72e649aa1ef7b675b28e91b5cbbe23eac34d5dfdc7b118bc004eba2e149"
+      "bytes": 2081,
+      "sha256": "55bb494744e840c46eaa5523abc4504e14316afa64114871ae486365a914bf02"
     },
     {
       "path": "docs/desktop-261016-candidate.md",
@@ -160,8 +160,8 @@
     },
     {
       "path": "docs/validation.md",
-      "bytes": 53372,
-      "sha256": "9674414931186f3c68115150199da4196c1ca836e21959c10223f5355014c9e9"
+      "bytes": 54955,
+      "sha256": "b99814c344264f332b564b4de15ae06acc0b31f2f341835188e650eb4cae41e5"
     },
     {
       "path": "licenses/Apache-2.0.txt",
@@ -196,7 +196,7 @@
     {
       "path": "patches/codex/PATCH_MAP.md",
       "bytes": 1981,
-      "sha256": "2bcc610da0bd3e20bbbefc8543f58658185d5e87b7c5cae86c00795555e06c11"
+      "sha256": "3b1001ada031ca04f068770b2f4db9024ae8e4de5c9f94cce73a0bf081622589"
     },
     {
       "path": "patches/codex/base-files.json",
@@ -244,6 +244,11 @@
       "sha256": "289889de0d6c416d6b063a6b19eeade6da2a59c908f9e2f584c1209881ab3dc6"
     },
     {
+      "path": "patches/codex/desktop-26.1218.6710.0.protocol.json",
+      "bytes": 334006,
+      "sha256": "076e8983279bb859898e7f9048c1aac2d91e5814dacff802150ccceda8f92dfa"
+    },
+    {
       "path": "patches/codex/desktop-2610168120.protocol.json",
       "bytes": 307652,
       "sha256": "df0f931e975114755a20abda22f528c7bc97bca088772aebc5711638224c625d"
@@ -270,13 +275,13 @@
     },
     {
       "path": "patches/codex/upstream.lock.json",
-      "bytes": 7188,
-      "sha256": "f56818069da5ec9244b57b9807ec13f7ab400fa06fbc019d44355ba3d14fc537"
+      "bytes": 6688,
+      "sha256": "7528c5a26ff8640d39427b5153a815be5ebc8c2d3c69e8418f258398aaa0dfc1"
     },
     {
       "path": "scripts/backend-discovery.ps1",
-      "bytes": 11501,
-      "sha256": "b9c693d18643953b443720562ce7a0ebbad828ed08cd7ff70d2e46b39febde7d"
+      "bytes": 11478,
+      "sha256": "cf1aefb83df011a88df57180cdbe32365d4ab09616a936177bbaac5f4fcb1ad5"
     },
     {
       "path": "scripts/build-native.ps1",
@@ -355,8 +360,8 @@
     },
     {
       "path": "src/common/bridge.mjs",
-      "bytes": 8787,
-      "sha256": "fabafc6cfdfafc67c153d83b1d50fa63d3f9fa2109d8f6dd09f460e1a5ae1096"
+      "bytes": 9339,
+      "sha256": "32089bb902b6eaf2e8d943efee984fd7083af7dea8ca89f7d0658e0e78dbc7d4"
     },
     {
       "path": "src/common/environment.mjs",
@@ -420,13 +425,13 @@
     },
     {
       "path": "src/selection/services.mjs",
-      "bytes": 2621,
-      "sha256": "c937eb197160bf96faea992256ec8fc0d3a714151036249e30b0a26657c65e6c"
+      "bytes": 2553,
+      "sha256": "2a7933434bb18fcd83709f98f200dd558bf68831be4a9d65a8fe28d9e2de64ea"
     },
     {
       "path": "tests/backend-discovery.ps1",
-      "bytes": 23171,
-      "sha256": "ba5d08c3e71ca4939ccee2d7eb3c034151daf7c85fb2a4f000339a880198e27c"
+      "bytes": 23388,
+      "sha256": "14c1569c75086f83a2df333a1eaba8ef0d0861817eaf589fe1702109ce0832d7"
     },
     {
       "path": "tests/build-pipeline.ps1",
@@ -435,8 +440,8 @@
     },
     {
       "path": "tests/desktop-startup.ps1",
-      "bytes": 40433,
-      "sha256": "518dbde3d7efdfd3e2a0164f9d954d64508838149fb43efd8f68989c13ed0ecc"
+      "bytes": 40823,
+      "sha256": "d5a514ee98c57668febefa344791d1c8e5bea9d87ff42d785ca42e5553a1e2ae"
     },
     {
       "path": "tests/luna-capacity-live.mjs",
@@ -480,8 +485,8 @@
     },
     {
       "path": "tests/unit/capability.test.mjs",
-      "bytes": 14455,
-      "sha256": "834b4099aad997ac7f01571ab3f90c6c83b28c953c900ed794a20452133ddd84"
+      "bytes": 16976,
+      "sha256": "4ff8960970cda47b5017e8bfaf6a391b255e4cd05c56b9413928ba1094e394af"
     },
     {
       "path": "tests/unit/companion-release163.test.mjs",
