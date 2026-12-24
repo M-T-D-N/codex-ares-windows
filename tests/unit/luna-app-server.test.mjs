@@ -11,7 +11,7 @@ const judgment=effort=>JSON.stringify({action:'recommend',effort,reason:'Enough 
 const until=async check=>{for(let i=0;i<100&&!check();i++)await tick();assert.ok(check());};
 const usage=n=>({totalTokens:n+4,inputTokens:n,cachedInputTokens:0,
   cacheWriteInputTokens:0,outputTokens:4,reasoningOutputTokens:1});
-const evaluationRequest=goal=>({prepare:capacity=>evaluationInput({model:'gpt-6.1-sol',step:1,
+const evaluationRequest=goal=>({prepare:capacity=>evaluationInput({model:'gpt-6.2-sol',step:1,
   currentEffort:'high',supportedEfforts:['medium','high','xhigh','max'],context:{
     originalTurnPrompt:goal,latestUserPrompt:goal,priorUserPrompts:[],publicNotes:[],recentToolCalls:[],
   }},{capacity})});
@@ -575,7 +575,7 @@ test('native bridge cancellation reason crosses continuous service and app-serve
   await once(socket,'connect');const auth=once(socket,'data');
   socket.write(frame({type:'authenticate',token:'b'.repeat(64)}));await auth;
   socket.write(frame({protocol:4,type:'checkpoint',threadId:'main',turnId:'turn',step:1,
-    connectionEpoch:'epoch',model:'gpt-6.1-sol',supportedEfforts:['medium','high','xhigh','max'],
+    connectionEpoch:'epoch',model:'gpt-6.2-sol',supportedEfforts:['medium','high','xhigh','max'],
     currentEffort:'high',adviceBasis:{ownerId:'owner',acceptedInputRevision:0,settingsRevision:0},
     project:{rootUser:true,cwd:'D:/synthetic',workspaceRoots:['D:/synthetic']},context:{
       schema:'CODEX_STEP_CONTROLLER_CONTEXT_V3',originalTurnPrompt:'Classify synthetic state.',

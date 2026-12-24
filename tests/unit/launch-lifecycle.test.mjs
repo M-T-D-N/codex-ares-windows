@@ -8,37 +8,45 @@ import {spawnDesktop, spawnSupervisor, finishSupervisor} from '../../src/launch.
 import {connect} from 'node:net';
 import {logEvent} from '../../src/common/logging.mjs';
 import {startServices} from '../../src/selection/services.mjs';
+import {syntheticCatalog} from '../synthetic-catalog.mjs';
+import {createHmac,randomUUID} from 'node:crypto';
+import {once} from 'node:events';
+import {frame} from '../../src/common/bridge.mjs';
 
-test('loopback authentication rejects a wrong token without poisoning a valid connection', async()=>{
+test('loopback authentication rejects a wrong token without poisoning a valid connection', async t=>{
+  syntheticCatalog(t);const launchId=randomUUID();
   const services=await startServices({binary:'unused',evaluatorCwd:'unused',
-    token:'v'.repeat(32),configRevision:'fixture'});
-  const authenticate=token=>new Promise((resolve,reject)=>{
+    token:'v'.repeat(32),launchId,configRevision:'fixture'});
+  const authenticate=async token=>{
     const socket=connect({host:'127.0.0.1',port:services.bridge.address.port});
-    let bytes=Buffer.alloc(0);
-    const timer=setTimeout(()=>{socket.destroy();reject(new Error('Authentication reply timeout'));},5000);
-    socket.once('error',reject);
-    socket.once('connect',()=>{
-      const message=Buffer.from(JSON.stringify({type:'authenticate',token}));
-      const length=Buffer.alloc(4);length.writeUInt32BE(message.length);
-      socket.write(Buffer.concat([length,message]));
+    const timer=setTimeout(()=>socket.destroy(Error('Authentication reply timeout')),5000);
+    await once(socket,'connect');
+    const send=message=>new Promise((resolve,reject)=>{
+      let bytes=Buffer.alloc(0);
+      const onError=e=>{socket.off('data',onData);reject(e);};
+      const onData=chunk=>{bytes=Buffer.concat([bytes,chunk]);if(bytes.length<4||bytes.length<4+bytes.readUInt32BE(0))return;
+        socket.off('data',onData);socket.off('error',onError);resolve(JSON.parse(bytes.subarray(4,4+bytes.readUInt32BE(0))));};
+      socket.on('data',onData);socket.once('error',onError);socket.write(frame(message));
     });
-    socket.on('data',chunk=>{
-      bytes=Buffer.concat([bytes,chunk]);
-      if(bytes.length<4||bytes.length<4+bytes.readUInt32BE(0))return;
-      try{resolve(JSON.parse(bytes.subarray(4,4+bytes.readUInt32BE(0))));}catch(error){reject(error);}
-      socket.end();
-    });
-    socket.once('close',()=>clearTimeout(timer));
-  });
+    try{
+      const clientNonce=randomUUID(),challenge=await send({type:'authenticate-v2',protocol:2,launchId,clientNonce});
+      const transcript=[launchId,clientNonce,challenge.serverNonce].join('\n');
+      const proof=role=>createHmac('sha256',token).update('ares-auth-v2:'+role+'\n'+transcript).digest('hex');
+      const accepted=await send({type:'authenticate-v2-proof',protocol:2,launchId,clientNonce,serverNonce:challenge.serverNonce,proof:proof('client')});
+      if(accepted.type==='authenticated-v2'){assert.equal(challenge.proof,proof('server'));assert.equal(accepted.proof,proof('accepted'));}
+      return accepted;
+    }finally{clearTimeout(timer);socket.destroy();}
+  };
   try{
     assert.equal((await authenticate('w'.repeat(32))).type,'error');
-    assert.deepEqual(await authenticate('v'.repeat(32)),{type:'authenticated'});
+    assert.equal((await authenticate('v'.repeat(32))).type,'authenticated-v2');
   }finally{await services.close();}
 });
 
-test('bridge cleanup failure still attempts evaluator cleanup',async()=>{
+test('bridge cleanup failure still attempts evaluator cleanup',async t=>{
+  syntheticCatalog(t);
   const events=[];const services=await startServices({binary:'unused',evaluatorCwd:'unused',
-    token:'f'.repeat(32),record:e=>events.push(e),configRevision:'fixture'});
+    token:'f'.repeat(32),launchId:randomUUID(),record:e=>events.push(e),configRevision:'fixture'});
   const bridgeStop=services.bridge.stop.bind(services.bridge);
   const lunaClose=services.luna.close.bind(services.luna);let closed=0;
   services.bridge.stop=async()=>{throw Object.assign(new Error('fixture'),{category:'bridge_cleanup'});};

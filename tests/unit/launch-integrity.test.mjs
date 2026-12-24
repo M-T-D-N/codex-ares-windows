@@ -18,6 +18,32 @@ async function fixture(t){
 test('exact source inventory and all artifact hashes succeed',async t=>{
  const f=await fixture(t);assert.equal(await verifyCandidateArtifacts(f.root,f.manifest,f.expected),4);
 });
+test('dependency checks include the partial last batch and report the earliest failing path',async t=>{
+ const {root,manifest,expected}=await fixture(t);
+ const deps=manifest.runtimeDependencies=[];
+ for(let i=0;i<9;i++){
+  const path='dependency-'+i;
+  await writeFile(join(root,path),path);
+  deps.push({path,sha256:sha(path)});
+ }
+ const verify=()=>verifyCandidateArtifacts(root,manifest,expected);
+ assert.equal(await verify(),13);
+ await writeFile(join(root,deps[8].path),'changed');
+ await assert.rejects(verify(),/hash mismatch/);
+ await writeFile(join(root,deps[1].path),'changed');
+ deps[2].path='absent';
+ await assert.rejects(verify(),/hash mismatch/);
+ deps[1].path=manifest.native.path.toUpperCase();
+ await assert.rejects(verify(),/Duplicate/);
+ deps[1].path='../escape';
+ await assert.rejects(verify(),/Invalid artifact path/);
+});
+test('parallel dependency checks reject redirected parents',async t=>{
+ const {root,manifest,expected}=await fixture(t);
+ await symlink(join(root,'src'),join(root,'link'),'junction');
+ manifest.runtimeDependencies=[{path:'link/launch.mjs',sha256:sha('src/launch.mjs')}];
+ await assert.rejects(verifyCandidateArtifacts(root,manifest,expected),/redirected/);
+});
 for(const mode of ['missing','duplicate','extra','empty-lock','duplicate-lock'])test('rejects sidecar '+mode,async t=>{
  const f=await fixture(t);
  if(mode==='missing')f.manifest.sidecar.pop();

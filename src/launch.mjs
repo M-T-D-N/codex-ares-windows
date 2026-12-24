@@ -83,7 +83,7 @@ export async function finishSupervisor({services, app, reason, code, record,
 }
 export function validateCompanionRelease(manifest) {
   const required = ['codex-code-mode-host.exe', 'codex-command-runner.exe', 'codex-windows-sandbox-setup.exe'];
-  if (/^0\.162\./.test(manifest.native?.sourceRelease ?? '') || ['0.163.0','0.164.0-alpha.11.1','0.165.0','0.166.0-alpha.5.1','0.167.0-alpha.3.2','0.167.0-alpha.4.1'].includes(manifest.native?.sourceRelease))
+  if (/^0\.162\./.test(manifest.native?.sourceRelease ?? '') || ['0.163.0','0.164.0-alpha.11.1','0.165.0','0.166.0-alpha.5.1','0.167.0-alpha.3.2','0.167.0-alpha.4.1','0.171.0-alpha.13.2','0.177.3','0.180.0'].includes(manifest.native?.sourceRelease))
     required.push('codex-windows-sandbox-service.exe');
   if (!Array.isArray(manifest.companions) || manifest.companions.length !== required.length ||
       required.some(name => manifest.companions.filter(a => basename(a.path).toLowerCase() === name).length !== 1) ||
@@ -99,7 +99,8 @@ export function validateSidecarInventory(manifest,expected){
 }
 export async function verifyCandidateArtifacts(root,manifest,expectedSidecar){
   validateSidecarInventory(manifest,expectedSidecar);
-  const all=[manifest.native,...manifest.companions,...manifest.sidecar,...(manifest.evaluatorSources??[]),...(manifest.runtimeDependencies??[])];
+  const primary=[manifest.native,...manifest.companions,...manifest.sidecar,...(manifest.evaluatorSources??[])];
+  const all=[...primary,...(manifest.runtimeDependencies??[])];
   const paths=all.map(row=>{
     assert(row&&typeof row.path==='string'&&!isAbsolute(row.path)&&!row.path.includes('\\')&&!row.path.split('/').some(part=>part==='..'||part==='.'||part===''||/[<>:"|?*\x00-\x1f]/.test(part)||/[. ]$/.test(part)),'Invalid artifact path');
     const path=resolve(root,row.path);
@@ -109,7 +110,7 @@ export async function verifyCandidateArtifacts(root,manifest,expectedSidecar){
   assert.equal(new Set(paths.map(path=>path.toLowerCase())).size,paths.length,'Duplicate candidate artifact');
   const owner=resolve(root);
   assert.equal((await realpath(owner)).toLowerCase(),owner.toLowerCase(),'Candidate root must not be redirected');
-  for(let i=0;i<all.length;i++){
+  async function verifyOne(i){
     let current=owner;
     for(const component of relative(owner,paths[i]).split(sep)){
       current=join(current,component);
@@ -120,6 +121,15 @@ export async function verifyCandidateArtifacts(root,manifest,expectedSidecar){
     assert((await lstat(paths[i])).isFile(),'Candidate artifact must be a regular file');
     assert(/^[a-f0-9]{64}$/.test(all[i].sha256),'Invalid artifact fingerprint');
     assert.equal(await digest(paths[i]),all[i].sha256,'Candidate artifact hash mismatch');
+  }
+  // Keep executable reads serial. Drain each dependency batch, including on
+  // failure, then surface the first failure in manifest order before proceeding.
+  for(let i=0;i<primary.length;i++)await verifyOne(i);
+  const batchSize=4;
+  for(let i=primary.length;i<all.length;i+=batchSize){
+    const batch=paths.slice(i,i+batchSize).map((_,offset)=>verifyOne(i+offset));
+    const failure=(await Promise.allSettled(batch)).find(result=>result.status==='rejected');
+    if(failure)throw failure.reason;
   }
   return all.length;
 }
@@ -245,10 +255,12 @@ export async function launch({trialStatus = null, executeNative = execute} = {})
   await recheckRuntime();
   const {startServices} = await import(pathToFileURL(resolve(manifest.statusServicePath)).href);
   await recheckRuntime();
-  const services = await startServices({binary: manifest.native.path, evaluatorCwd, token, record,env:storageEnv,
+  const launchId = randomUUID();
+  const services = await startServices({binary: manifest.native.path, evaluatorCwd, token, launchId, record,env:storageEnv,
     configRevision: manifest.sourceIdentitySha256});
   const env = buildEnvironment(storageEnv, {
     CODEX_CLI_PATH: manifest.native.path,
+    CODEX_STEP_CONTROLLER_LAUNCH_ID: launchId,
     CODEX_STEP_CONTROLLER_TCP: '127.0.0.1:' + services.bridge.address.port,
     CODEX_STEP_CONTROLLER_TOKEN: token, CODEX_STEP_CONTROLLER_PILOT_MARKER: marker,
     CODEX_STEP_CONTROLLER_TRACE_PATH: nativeTracePath, CODEX_STEP_CONTROLLER_ADVICE_MODE: 'luna-continuous-1'
@@ -265,7 +277,7 @@ export async function launch({trialStatus = null, executeNative = execute} = {})
     {windowsHide: true, timeout: 10000})).stdout.trim();}
   catch (error) {failures.push({time: new Date().toISOString(), phase: 'identity_query', category: error.code ?? 'UNKNOWN'});}
   const receipt = {schema: 1, mode: 'explicit-model-route', status: 'starting', marker, version,
-    invocationId:values['invocation-id'],
+    launchId,invocationId:values['invocation-id'],
     manifestPath, bindingPath, eventPath, nativeTracePath, statusPath,
     supervisor: {pid: process.pid, parentPid: process.ppid, argv: process.argv},
     desktop: {pid: app.pid, path: binding.desktop.path}, processIdentities: identities ? JSON.parse(identities) : [],
@@ -273,7 +285,8 @@ export async function launch({trialStatus = null, executeNative = execute} = {})
     desktopLifetime: process.platform === 'win32' ? 'detached_from_supervisor_job' : 'inherited'};
   try {
     await writeFile(receiptPath, JSON.stringify(receipt, null, 2) + '\n', {flag: 'wx'});
-    await writeFile(join(taskRoot, 'current-run.json'), JSON.stringify({runDir, receiptPath, statusPath}, null, 2) + '\n');
+    await writeFile(join(taskRoot, 'current-run.json'), JSON.stringify({runDir, receiptPath, statusPath,
+      launchId,invocationId:values['invocation-id']}, null, 2) + '\n');
   } catch (error) {
     failures.push({time: new Date().toISOString(), phase: 'activation_receipt', category: error.code ?? 'UNKNOWN'});
     const result = await finishSupervisor({services, app, reason: 'activation_receipt_failed', code: 1,
@@ -282,7 +295,8 @@ export async function launch({trialStatus = null, executeNative = execute} = {})
   }
   let stopping = false, statusWrite = Promise.resolve();
   const writeStatus = () => { statusWrite = statusWrite.then(() => writeFile(statusPath,
-    JSON.stringify({time: new Date().toISOString(), ...services.status(), trial: trialStatus?.() ?? null}, null, 2) + '\n'))
+    JSON.stringify({...services.status(), time: new Date().toISOString(), launchId,
+      invocationId:values['invocation-id'], trial: trialStatus?.() ?? null}, null, 2) + '\n'))
     .catch(error => record({type: 'status_write_failed', category: error.code ?? 'io'})); };
   writeStatus();
   const timer = setInterval(writeStatus, 2000);

@@ -1,4 +1,17 @@
-# What changed
+# Changes
+
+## 0.1.0-preview.6 / Codex 0.180.0
+
+- This is the final source preview for Desktop 26.1218.5643.0 x64. Development has ended. The existing releases remain available as historical sources.
+- Adds Astra 6.3-Ares and retains Astra 6.2-Ares, Sol 6.2-Ares and Terra 6.1-Ares when supported by the provider. Choose a supported model when resuming a conversation that used a retired alias.
+- Preserves managed settings and the SQL compatibility overlay. See [validation](docs/validation.md) and [known limits](docs/compatibility.md).
+
+## Unreleased 0.171 draft
+
+- Replace Astra Ares, Sol Ares and Sol 6.1-Ares with Astra 6.2-Ares and Sol 6.2-Ares. Terra 6.1-Ares remains available. Choose a current model when resuming a conversation with a retired selection.
+- Port provider-scoped model selection and per-generation effort control to Desktop 26.1120.6357.0. Selection rechecks current availability and a late decision yields to user changes.
+- Verify the Desktop → NodeService → candidate app-server chain before recording launch success. Status compares the launch and invocation identifiers in all three run records.
+- Restore 10,470 regular source files, the materialized link and exact Git modes. Preserve 81 deployed SQL migration byte sequences. See [validation](docs/validation.md) for executed scenarios and limits.
 
 ## 0.1.0-preview.5 / Codex0.167.0-alpha.4.1 (2026-11-12)
 

@@ -3,6 +3,15 @@ import assert from 'node:assert/strict';
 import {compareProfile} from '../../scripts/check-desktop-protocol.mjs';
 import {protocolSchemas} from '../protocol-fixture.mjs';
 const maps=()=>{const s=protocolSchemas();return {desktop:new Map(Object.entries(s.desktop)),candidate:new Map(Object.entries(s.candidate))};};
+test('preliminary 0.171 exact comparison rejects any added, removed or changed schema',()=>{
+ const desktop=new Map([['v2/Example.json',{type:'object',required:['id'],properties:{id:{type:'string'}}}]]);
+ const candidate=structuredClone(desktop),mode={comparisonMode:'exact-byte-identical'};
+ assert.deepEqual(compareProfile(desktop,candidate,mode),{checked:1,candidateOnly:[],different:[]});
+ candidate.get('v2/Example.json').properties.id.type='integer';assert.throws(()=>compareProfile(desktop,candidate,mode));
+ candidate.delete('v2/Example.json');assert.throws(()=>compareProfile(desktop,candidate,mode));
+ candidate.set('v2/Extra.json',{});assert.throws(()=>compareProfile(desktop,candidate,mode));
+ assert.throws(()=>compareProfile(desktop,desktop,{comparisonMode:'unreviewed'}));
+});
 test('exact 0.167 additive notification and context-window locations compare',()=>{const s=maps();assert.equal(compareProfile(s.desktop,s.candidate).checked,4);});
 for(const [name,mutate]of [
  ['required context-window',s=>s.candidate.get('v2/ThreadStartResponse.json').required.push('modelContextWindow')],

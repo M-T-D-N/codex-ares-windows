@@ -18,4 +18,4 @@ Historical research inputs and original traces remain private. [Pilot results](p
 
 The publication manifest, when finalized, checks consistency of the selected source inventory. It is not an OpenAI signature, signed build attestation or a claim of reproducible native binaries. Private-input hashes do not establish semantic reproducibility. The preview does not import private Git history. Publication review covers patch context, fixtures, manifests, licenses and docs as well as executable source; generic upstream synthetic paths are distinct from personal machine paths.
 
-Historical validation files retain their identities. The local package version is 0.1.0-preview.5; public posting and its exact commit/asset links remain separate. [Third-party notices](../THIRD_PARTY_NOTICES.md) and [LICENSE](../LICENSE) describe the source distribution's license boundaries.
+Historical validation files retain their identities. The Release identifies the public commit, its CI run and the source asset checksums. [Third-party notices](../THIRD_PARTY_NOTICES.md) and [LICENSE](../LICENSE) describe the source distribution's license boundaries.

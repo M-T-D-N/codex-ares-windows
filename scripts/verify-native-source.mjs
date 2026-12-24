@@ -10,6 +10,10 @@ export async function verifyNativeSource(root,source){
  const base=await readJson(join(root,'patches/codex/base-files.json'));
  const changes=await readJson(join(root,'patches/codex/modified-files.json'));
  const expected={...base,...changes.files};
+ if(lock.sourcePreparation.lineEndingOverlay){
+  const {readLineEndingOverlay}=await import('./source-line-endings.mjs');
+  readLineEndingOverlay(root,lock,base,changes.files);
+ }
  assert.equal(sha(await readFile(join(root,'patches/codex/native.patch'))),lock.patch.sha256,'Native patch mismatch');
  source=resolve(source);assert(!(await lstat(source)).isSymbolicLink(),'Source root must not be redirected');
  const seen=new Set();

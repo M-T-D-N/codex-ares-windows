@@ -12,7 +12,7 @@ const capacity={model:'gpt-6-luna',modelProvider:'openai',modelContextWindow:258
 const evaluationInput=(p,options={})=>prepareInput(p,{capacity,...options});
 function checkpoint(context={}){
   return {protocol:4,type:'checkpoint',threadId:'task',turnId:'turn',step:1,connectionEpoch:'epoch',
-    model:'gpt-6.1-sol',supportedEfforts:['medium','high','xhigh','max'],currentEffort:'xhigh',
+    model:'gpt-6.2-sol',supportedEfforts:['medium','high','xhigh','max'],currentEffort:'xhigh',
     adviceBasis:{ownerId:'owner',acceptedInputRevision:0,settingsRevision:0},
     project:{rootUser:true,cwd:'D:/project',workspaceRoots:['D:/project']},
     context:{schema:'CODEX_STEP_CONTROLLER_CONTEXT_V3',scope:'native_retained_history',
@@ -30,6 +30,70 @@ test('current goals stay whole, exact duplicate uses a reference, source remains
   assert.equal(state.coverage.currentUserRequestsComplete,true);
   assert.equal(result.stats.latestUserPromptSha256,hash(p.context.latestUserPrompt));
   assert.deepEqual(p,before);
+});
+
+test('every six-step sequence of three requests is recoverable without granting authority',()=>{
+  const alphabet=['Check only','Pause','Revisit'];
+  for(let bits=0;bits<729;bits++){
+    const prior=Array.from({length:6},(_,i)=>alphabet[Math.floor(bits/3**i)%3]);
+    const state=JSON.parse(evaluationInput(checkpoint({priorUserPrompts:prior})).input).state;
+    const rows=state.priorUserPrompts,byId=new Map(rows.map(r=>[r.sourceIndex,r.text]));
+    assert.equal(state.coverage.priorUserRequests.orderComplete,true);
+    assert.equal(state.coverage.priorUserRequests.orderScope,'native_retained_history.priorUserPrompts');
+    assert.deepEqual(state.priorUserPromptOrder.map(i=>byId.get(i)),prior);
+    for(const r of rows){
+      assert.equal(r.sourceIndex,prior.indexOf(r.text));
+      assert.equal(r.lastSourceIndex??r.sourceIndex,prior.lastIndexOf(r.text));
+      assert.equal(r.source,'native_retained_history.user_request');
+    }
+  }
+});
+test('a recently repeated request survives trimming alongside the first retained request',()=>{
+  const prior=Array.from({length:224},(_,i)=>'Q'+i+' avoid applying work to any shared instance without checking pending local interactions and the selected target user profile.');
+  prior.push(prior[1]);
+  const r=evaluationInput(checkpoint({priorUserPrompts:prior}));
+  const state=JSON.parse(r.input).state,history=state.coverage.priorUserRequests;
+  assert.equal(state.priorUserPrompts[0].text,prior[0]);
+  assert.ok(state.priorUserPrompts.some(row=>row.sourceIndex===1 && row.lastSourceIndex===224));
+  assert.ok(history.omittedCount>0 && !history.complete);
+  assert.equal(history.orderComplete,false);
+  assert.equal(state.priorUserPromptOrder,undefined);
+  assert.ok(r.stats.localTokens<=r.stats.targetTokens);
+});
+test('oversized repetition metadata cannot displace unique text or claim complete ordering',()=>{
+  const prior=Array.from({length:6000},(_,i)=>i%2?'X':'Y');
+  const state=JSON.parse(evaluationInput(checkpoint({priorUserPrompts:prior})).input).state;
+  assert.equal(state.priorUserPrompts.length,2);
+  assert.equal(state.coverage.priorUserRequests.orderComplete,false);
+  assert.equal(state.coverage.priorUserRequests.complete,false);
+  assert.equal(state.priorUserPromptOrder,undefined);
+});
+test('filtered current text cannot be reclassified as a historical authorization',()=>{
+  const p=checkpoint({originalTurnPrompt:'Original',latestUserPrompt:'Now',
+     priorUserPrompts:['A','Original','A','Now'],taskSource:{originalTask:'native_user_input',latestUserPrompt:'native_task_delivery'}});
+  const state=JSON.parse(evaluationInput(p).input).state;
+  assert.equal(state.coverage.priorUserRequests.currentDuplicatesRemoved,2);
+  assert.equal(state.coverage.priorUserRequests.orderComplete,false);
+  assert.equal(state.priorUserPromptOrder,undefined);
+  assert.equal(state.taskSource.latestUserPrompt,'native_task_delivery');
+  assert.equal(state.latestUserPrompt,'Now');
+});
+test('when results are omitted, only observed output statuses are counted, never inferred from text',()=>{
+  const calls=Array.from({length:6},(_,i)=>tool(i*2,'test','private log: failed\n'.repeat(80)));
+  for(const [i,c] of calls.entries())c.outputs[0].success=[false,true,null,null,true,true][i];
+  calls[2].outputs=[];
+  const p=checkpoint({recentToolCalls:calls,omittedOlderToolCalls:12});
+  const result=evaluationInput(p,{targetTokens:1350});
+  const s=JSON.parse(result.input).state;
+  assert.ok(s.recentToolCalls.length<6);
+  const omitted=calls.slice(0,6-s.recentToolCalls.length);
+  const flags=omitted.flatMap(c=>c.outputs.map(o=>o.success));
+  assert.deepEqual(s.coverage.omittedToolResults,{
+    observedSuccess:flags.filter(x=>x===true).length,observedFailure:flags.filter(x=>x===false).length,
+    unknown:flags.filter(x=>x==null).length,withoutOutput:omitted.filter(c=>!c.outputs.length).length});
+  assert.equal(s.coverage.olderToolCallsOmitted,12+omitted.length);
+  assert.ok(result.stats.localTokens<=1350);
+  assert.equal(JSON.stringify(s.coverage).includes('private log'),false);
 });
 
 test('distinct steering and small old constraints survive exact deduplication',()=>{
@@ -115,10 +179,53 @@ test('actual smaller capacity rejects oversized current goals before a model cal
     e=>e.category==='required_evidence_missing');
 });
 
+test('long note packing preserves the first and an uninterrupted newest suffix',()=>{
+  for(const n of [63,64,65,160,768]){
+    const notes=Array.from({length:n},(_,i)=>({
+      historyIndex:998+i,kind:'assistant_message',phase:'commentary',
+      text:'event '+i+' "sourceIndex":0, 12345 '+(i%2?'한국어 😀':'establish')
+    }));
+    const p=checkpoint({publicNotes:notes}),before=hash(p);
+    const result=evaluationInput(p),state=JSON.parse(result.input).state;
+    const kept=state.publicNotes,coverage=state.coverage.publicNotes;
+    assert.ok(kept.length>1 && kept.length<n);
+    assert.deepEqual(kept.map(e=>e.text),[notes[0],...notes.slice(1-kept.length)].map(e=>e.text));
+    assert.equal(coverage.omittedCount,n-kept.length);
+    assert.equal(coverage.complete,false);
+    assert.equal(result.stats.localTokens,tokens(result.input));
+    assert.ok(result.stats.localTokens<=result.stats.targetTokens);
+    assert.equal(hash(p),before);
+  }
+});
+
+test('large preview retains the exact Unicode windows and final token budget',()=>{
+  const edges=['😃'.repeat(500),'e\u0301'.repeat(500),'establish'.repeat(100)];
+  for(const edge of edges){
+    const small=edge+'x'.repeat(4000)+edge;
+    const large=edge+'x'.repeat(1048576)+edge;
+    const view=preview(large,256,256);
+    assert.equal(view,preview(small,256,256));
+    assert.ok(view.includes('middle omitted'));
+    assert.ok(Buffer.byteLength(view)<=256 && tokens(view)<=256);
+    assert.equal(view.isWellFormed(),true);
+  }
+});
+
+test('long prior requests preserve native source indices, including duplicate gaps',()=>{
+  const prior=Array.from({length:120},(_,i)=>'Requirement '+i+' — check boundary');
+  prior.splice(3,0,prior[2]);
+  const state=JSON.parse(evaluationInput(checkpoint({priorUserPrompts:prior}),{targetTokens:3000}).input).state;
+  assert.equal(state.priorUserPrompts[0].sourceIndex,0);
+  assert.equal(state.priorUserPrompts.at(-1).sourceIndex,prior.length-1);
+  for(const row of state.priorUserPrompts)assert.equal(row.text,prior[row.sourceIndex]);
+  assert.equal(state.coverage.priorUserRequests.duplicateCount,1);
+  assert.ok(state.coverage.priorUserRequests.omittedCount>0);
+});
+
 test('unverified, malformed and wrong-model capacity cannot enlarge admission',()=>{
   for(const value of [undefined,{...capacity,modelContextWindow:null},{...capacity,modelContextWindow:NaN},
     {...capacity,modelContextWindow:Infinity},{...capacity,modelContextWindow:1},
-    {...capacity,modelContextWindow:32000.5},{...capacity,model:'gpt-6-astra'},
+    {...capacity,modelContextWindow:32000.5},{...capacity,model:'gpt-6.2-astra'},
     {...capacity,modelProvider:''}])
     assert.throws(()=>prepareInput(checkpoint(),{capacity:value}),e=>e.category==='capacity_unavailable');
   const budget=evaluatorInputBudget(capacity);
@@ -241,4 +348,57 @@ test('continuous service preserves an independent rejection after parent abort',
   try{
     await assert.rejects(service.controller(p).handle(p,parent.signal),error=>error===independent);
   }finally{await service.close();}
+});
+test('Astra 6.3 preserves the native checkpoint and offers Luna only common efforts', () => {
+  const p = {...checkpoint(), model: 'gpt-6.3-astra', currentEffort: 'persistent',
+    supportedEfforts: ['persistent', 'medium', 'high']};
+  const saved = structuredClone(p);
+  const {state} = JSON.parse(evaluationInput(p).input);
+  assert.equal(state.previousEffort, 'persistent');
+  assert.deepEqual(state.supportedEfforts, ['medium', 'high']);
+  assert.deepEqual(p, saved);
+  assert.throws(() => evaluationInput({...p, supportedEfforts: ['persistent']}), {category: 'unsupported_catalog'});
+  assert.throws(() => validateJudgment({action: 'recommend', effort: 'persistent', reason: 'x'},
+    state.supportedEfforts), {category: 'invalid_judgment'});
+});
+test('reconnected owner reprojects replaced history and respects subsequent manual settings',async()=>{
+  const observed=[];
+  const service=new ContinuousService({evaluator:{async evaluate({prepare}){
+    observed.push(JSON.parse(prepare(capacity).input).state);
+    return {text:JSON.stringify({action:'recommend',effort:'high',reason:'fixture'})};
+  },async close(){}}});
+  const first={...checkpoint({priorUserPrompts:['A','B','A','B']}),model:'gpt-6.3-astra'};
+  const resumed=structuredClone(first);
+  resumed.step=2;
+  resumed.connectionEpoch='new-epoch';
+  resumed.adviceBasis.windowId='new-window';
+  resumed.adviceBasis.acceptedInputRevision++;
+  resumed.context.priorUserPrompts=['A','B','B','A'];
+  let connection=service.controller(first);
+  try{
+    assert.equal((await connection.handle(first)).type,'decision');
+    connection.close();
+    connection=service.controller(resumed);
+    assert.equal((await connection.handle(resumed)).type,'decision');
+    assert.deepEqual(observed.map(s=>s.priorUserPromptOrder),[[0,1,0,1],[0,1,1,0]]);
+    assert.equal(observed[1].snapshotBasis.windowId,'new-window');
+    await assert.rejects(connection.handle({...first,step:3}),/Stale/);
+    const manual={...resumed,step:3,adviceBasis:{...resumed.adviceBasis,settingsRevision:1}};
+    assert.equal((await connection.handle(manual)).reason,'manual_owner');
+    assert.equal(observed.length,2);
+  }finally{connection.close();await service.close();}
+});
+test('a late recommendation cannot pass after a cancelled preparation',async()=>{
+  const events=[],cancel=new AbortController();
+  const service=new ContinuousService({record:e=>events.push(e),evaluator:{async evaluate({prepare}){
+    prepare(capacity);cancel.abort(new Error('cancelled during fixture'));
+    return {text:JSON.stringify({action:'recommend',effort:'high',reason:'late'})};
+  },async close(){}}});
+  const p=checkpoint({priorUserPrompts:['A','B','A']});
+  const connection=service.controller(p);
+  try{
+    await assert.rejects(connection.handle(p,cancel.signal),/cancelled during fixture/);
+    assert.ok(events.some(e=>e.type==='evaluation_requested'));
+    assert.ok(!events.some(e=>['evaluation_completed','decision_captured'].includes(e.type)));
+  }finally{connection.close();await service.close();}
 });

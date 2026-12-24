@@ -1,19 +1,20 @@
 // Selection comes from the authenticated native checkpoint, never a thread registry.
-const selections = Object.freeze({
-  'Astra-Jev': ['gpt-6-astra', 'luna-continuous-1'],
-  'Sol-Jev': ['gpt-6-sol', 'luna-continuous-1'],
-  'Sol 6.1-Ares': ['gpt-6.1-sol', 'luna-continuous-1'],
-  'Sol61-Ares': ['gpt-6.1-sol', 'luna-continuous-1'], // Saved selection compatibility.
-  'Terra 6.1-Ares': ['gpt-6.1-terra', 'luna-continuous-1'],
-});
+export const LUNA_ROUTE = 'luna-continuous-1';
+const modelsByAlias = new Map([
+  ['Astra 6.2-Ares', 'gpt-6.2-astra'],
+  ['Sol 6.2-Ares', 'gpt-6.2-sol'],
+  ['Terra 6.1-Ares', 'gpt-6.1-terra'],
+  ['Astra 6.3-Ares', 'gpt-6.3-astra'],
+]);
+export const baseModels = Object.freeze([...new Set(modelsByAlias.values())]);
 
 export function resolveSelection(checkpoint) {
-  const pair = Object.hasOwn(selections, checkpoint?.selectionAlias ?? '')
-    ? selections[checkpoint.selectionAlias] : null;
-  if (!pair || checkpoint.project?.rootUser !== true
-      || checkpoint.model !== pair[0] || checkpoint.route !== pair[1])
+  const alias = checkpoint?.selectionAlias;
+  const model = modelsByAlias.get(alias);
+  if (!model || checkpoint.project?.rootUser !== true
+      || checkpoint.model !== model || checkpoint.route !== LUNA_ROUTE)
     throw new Error('Unsupported or mismatched native Ares selection');
-  return {alias: checkpoint.selectionAlias, model: pair[0], route: pair[1]};
+  return {alias, model, route: LUNA_ROUTE};
 }
 
 export function assertSameSelection(checkpoint, selected) {

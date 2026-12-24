@@ -1,4 +1,5 @@
 import {countTokens} from 'gpt-tokenizer/encoding/o200k_base';
+import tokenizer from 'gpt-tokenizer/package.json' with {type:'json'};
 import {effortQuestion} from './question.mjs';
 import {projectEvidence,preview} from '../common/evidence.mjs';
 import {hash} from '../common/hash.mjs';
@@ -25,37 +26,143 @@ export function evaluatorInputBudget(capacity,{evaluatorModel='gpt-6-luna',capac
     modelProvider:capacity.modelProvider,usableContextTokens:capacity.modelContextWindow,
     framingReserveTokens,maxTokens};
 }
+// At these two JSON prefixes the next token starts with an ASCII digit.
+// Pinned o200k_base isolates number runs from punctuation. Count the actual
+// separators and adjacent prefix with the preceding row, never rows in isolation.
+function numericPrefix(source) {
+  if (tokenizer.version !== '4.0.0' || source.length < 64) return null;
+  const prior = typeof source[0].value === 'string';
+  for (const entry of source) {
+    if (typeof entry.text !== 'string' || !Number.isSafeInteger(entry.sourceIndex) || entry.sourceIndex < 0) return null;
+    if (prior) {
+      if (typeof entry.value !== 'string' || entry.source !== 'native_retained_history.user_request') return null;
+    } else if (Object.keys(entry.value).join(',') !== 'historyIndex,kind,phase,text' ||
+        !Number.isSafeInteger(entry.historyIndex) || entry.historyIndex < 0) return null;
+  }
+  return prior ? '{"source":"native_retained_history.user_request","sourceIndex":' : '{"historyIndex":';
+}
+
+function packHistory(source, budget, itemTokens, make) {
+  const prefix = numericPrefix(source);
+  if (!prefix) return null;
+  // Every row contains both numeric fields surrounding this fixed fragment.
+  // Only a proven lower bound may bypass the larger preview allowances.
+  const minimum = 2 + tokens(',"duplicates":');
+  let allowance = source.length * minimum > budget ? 64 : itemTokens;
+  for (;;) {
+    const first = make(source[0], allowance);
+    const tail = [];
+    let cost = tokens('[' + JSON.stringify(first) + ',' + prefix);
+    for (let i = source.length - 1; i > 0; i--) {
+      const row = make(source[i], allowance);
+      const encoded = JSON.stringify(row);
+      if (!encoded.startsWith(prefix) || !/[0-9]/.test(encoded[prefix.length])) return null;
+      const addition = tokens(encoded.slice(prefix.length) + (tail.length ? ',' + prefix : ']'));
+      if (cost + addition > budget) break;
+      cost += addition;
+      tail.push(row);
+    }
+    if (tail.length === source.length - 1 || allowance <= 64) {
+      if (!tail.length) return tokens(JSON.stringify([first])) <= budget ? [first] : [];
+      const selected = [first, ...tail.reverse()];
+      return tokens(JSON.stringify(selected)) === cost ? selected : null;
+    }
+    allowance = Math.max(64, Math.floor(allowance / 2));
+  }
+}
+
+function selectHistory(source, budget, itemTokens) {
+  const make = (entry, allowance) => {
+    const text = preview(entry.text, Math.max(256, allowance * 4), allowance);
+    const {text: _text, value: _value, ...reference} = entry;
+    return {...reference, text, ...(text !== entry.text ? {truncation: {truncated: true,
+      originalBytes: Buffer.byteLength(entry.text), sourceSha256: hash(entry.text)}} : {})};
+  };
+  // Small inputs and unknown tokenizers/layouts retain whole-array accounting.
+  // When all rows may fit cheaply, avoid the per-row packing work altogether.
+  let allowance = itemTokens, selected;
+  if (source.length >= 64) {
+    if (source.length * 32 <= budget) {
+      selected = source.map(entry => make(entry, allowance));
+      if (tokens(JSON.stringify(selected)) <= budget) return selected;
+      allowance = Math.max(64, Math.floor(allowance / 2));
+    }
+    const packed = packHistory(source, budget, allowance, make);
+    if (packed !== null) return packed;
+  }
+  for (;;) {
+    selected = source.map(entry => make(entry, allowance));
+    if (tokens(JSON.stringify(selected)) <= budget) return selected;
+    if (allowance <= 64) break;
+    allowance = Math.max(64, Math.floor(allowance / 2));
+  }
+  while (selected.length) {
+    selected.splice(selected.length > 1 ? 1 : 0, 1);
+    if (tokens(JSON.stringify(selected)) <= budget) break;
+  }
+  return selected;
+}
+
 // Only evaluator evidence is budgeted. Native history and evaluation frequency are unchanged.
-function historyEvidence(entries,budget,{itemTokens=512}={}){
+function historyEvidence(entries,budget,{itemTokens=512,priorRequests=false}={}){
   const unique=new Map();
   for(const entry of entries){
     const key=JSON.stringify(entry.value);
-    if(unique.has(key)){unique.get(key).duplicates++;continue;}
+    const seen=unique.get(key);
+    if(seen){
+      seen.duplicates++;
+      if(priorRequests)seen.lastSourceIndex=entry.sourceIndex;
+      continue;
+    }
     unique.set(key,{...entry,duplicates:0});
   }
   const source=[...unique.values()];
-  let allowance=itemTokens,selected;
-  const make=entry=>{
-    const text=preview(entry.text,Math.max(256,allowance*4),allowance);
-    const {text:_text,value:_value,...reference}=entry;
-    return {...reference,text,...(text!==entry.text?{truncation:{truncated:true,
-      originalBytes:Buffer.byteLength(entry.text),sourceSha256:hash(entry.text)}}:{})};
-  };
-  do{
-    selected=source.map(make);
-    if(tokens(JSON.stringify(selected))<=budget||allowance<=64)break;
-    allowance=Math.max(64,Math.floor(allowance/2));
-  }while(true);
-  // Keep the earliest retained goal plus the newest requests/progress when metadata also exceeds budget.
-  // This is an explicit incomplete view, never a semantic summary of the removed constraints.
-  while(selected.length&&tokens(JSON.stringify(selected))>budget){
-    selected.splice(selected.length>1?1:0,1);
+  // Never treat identical text as a fresh grant of authority. Recency affects
+  // trimming only. Keep the first retained request pinned at index zero.
+  if(priorRequests && unique.size<entries.length){
+    const first=source[0];
+    const recency=e=>e.lastSourceIndex??e.sourceIndex;
+    source.sort((a,b)=>a===b?0:a===first?-1:b===first?1:recency(a)-recency(b));
   }
+  const selected=selectHistory(source,budget,itemTokens);
   return {items:selected,coverage:{sourceCount:entries.length,uniqueCount:source.length,
     duplicateCount:entries.length-source.length,omittedCount:source.length-selected.length,
     truncatedCount:selected.filter(e=>e.truncation?.truncated).length,
     sourceSha256:hash(entries.map(e=>e.value)),
     complete:selected.length===source.length&&!selected.some(e=>e.truncation?.truncated)}};
+}
+// The native projection already excludes original/latest text and may follow
+// compaction. These positions describe only the supplied prior requests.
+function addPriorOrder(state, priorSource, budget) {
+  const rows=state.priorUserPrompts, coverage=state.coverage.priorUserRequests;
+  if(!coverage.duplicateCount && !coverage.currentDuplicatesRemoved)return;
+  coverage.orderScope='native_retained_history.priorUserPrompts';
+  coverage.orderComplete=false;
+  if(coverage.complete && !coverage.currentDuplicatesRemoved && priorSource.length<=budget){
+    const ids=new Map(rows.map(row=>[row.text,row.sourceIndex]));
+    const order=priorSource.map(text=>ids.get(text));
+    if(order.every(Number.isSafeInteger) &&
+        tokens(JSON.stringify({priorUserPrompts:rows,priorUserPromptOrder:order}))<=budget){
+      state.priorUserPromptOrder=order;
+      coverage.orderComplete=true;
+    }
+  }
+  if(!coverage.orderComplete)coverage.complete=false;
+}
+
+// Output flags do not say whether a problem remains unresolved. A native
+// omission carries no flags at all. Never parse commands or logs for status.
+function summarizeOmittedTools(calls, count) {
+  const summary={observedSuccess:0,observedFailure:0,unknown:0,withoutOutput:0};
+  for(const call of calls.slice(0,count)){
+    if(!call.outputs.length)summary.withoutOutput++;
+    for(const output of call.outputs){
+      if(output.success===true)summary.observedSuccess++;
+      else if(output.success===false)summary.observedFailure++;
+      else summary.unknown++;
+    }
+  }
+  return summary;
 }
 export function validateJudgment(raw,supported){
   let j;
@@ -96,7 +203,8 @@ export function evaluationInput(p,{capacity,targetTokens=12000,...budgetOptions}
   const prior=priorSource.map((text,index)=>({
     source:'native_retained_history.user_request',sourceIndex:index,text,value:text,
   })).filter(e=>e.text!==original&&e.text!==latest);
-  const history=historyEvidence(prior,Math.floor(budget*.4));
+  const historyBudget=Math.floor(budget*.4);
+  const history=historyEvidence(prior,historyBudget,{priorRequests:true});
   const notes=historyEvidence(p.context.publicNotes.map((note,index)=>({
     ...note,source:'native_retained_history.public_note',sourceIndex:index,value:note,
   })),Math.floor(budget*.2),{itemTokens:512});
@@ -112,18 +220,47 @@ export function evaluationInput(p,{capacity,targetTokens=12000,...budgetOptions}
   state.recentToolCalls=tools.state.recentToolCalls;
   state.coverage.toolPreviewsTruncated=tools.stats.truncated;
   state.coverage.toolInputPreviewsTruncated=tools.stats.inputPreviewsTruncated;
+  addPriorOrder(state,priorSource,historyBudget);
   let input=JSON.stringify(request),localTokens=tokens(input);
   // Token boundaries/metadata may exceed estimates. Remove optional evidence explicitly, not current goals.
   while(localTokens>Math.min(targetTokens,maxTokens)&&
     (state.priorUserPrompts.length||state.publicNotes.length||state.recentToolCalls.length)){
-    if(state.publicNotes.length){state.publicNotes.shift();notes.coverage.omittedCount++;notes.coverage.complete=false;state.coverage.publicNotesOmitted++;}
+    if(state.priorUserPromptOrder){
+      delete state.priorUserPromptOrder;
+      history.coverage.orderComplete=false;
+      history.coverage.complete=false;
+    }
+    else if(state.publicNotes.length){state.publicNotes.shift();notes.coverage.omittedCount++;notes.coverage.complete=false;state.coverage.publicNotesOmitted++;}
     else if(state.priorUserPrompts.length){state.priorUserPrompts.splice(state.priorUserPrompts.length>1?1:0,1);history.coverage.omittedCount++;history.coverage.complete=false;}
-    else {state.recentToolCalls.shift();state.coverage.olderToolCallsOmitted++;}
+    else {
+      // Reserve the omitted-status summary as soon as a tool drops. Count
+      // only the local prefix. Do not evict the newest tool just for metadata.
+      if(state.recentToolCalls.length===1 && state.coverage.omittedToolResults){
+        delete state.coverage.omittedToolResults;
+        input=JSON.stringify(request);localTokens=tokens(input);
+        if(localTokens<=Math.min(targetTokens,maxTokens))break;
+      }
+      state.recentToolCalls.shift();
+      state.coverage.olderToolCallsOmitted++;
+      state.coverage.omittedToolResults=summarizeOmittedTools(
+        p.context.recentToolCalls,calls-state.recentToolCalls.length);
+    }
     input=JSON.stringify(request);localTokens=tokens(input);
   }
   history.coverage.truncatedCount=state.priorUserPrompts.filter(e=>e.truncation?.truncated).length;
   notes.coverage.truncatedCount=state.publicNotes.filter(e=>e.truncation?.truncated).length;
   input=JSON.stringify(request);localTokens=tokens(input);
+  if(localTokens>Math.min(targetTokens,maxTokens) && state.coverage.omittedToolResults){
+    delete state.coverage.omittedToolResults;
+    input=JSON.stringify(request);localTokens=tokens(input);
+  }
+  if(localTokens>maxTokens && history.coverage.orderComplete===false){
+    // No prior rows survive here. Existing omission counters and complete=false
+    // still describe the loss without crowding a mandatory goal out of context.
+    delete history.coverage.orderScope;
+    delete history.coverage.orderComplete;
+    input=JSON.stringify(request);localTokens=tokens(input);
+  }
   if(localTokens>maxTokens)throw Object.assign(new Error('Evaluator request exceeds local guard; nothing sent'),
     {category:'input_oversize',permanent:true,localTokens,maxTokens});
   return {input,supported,stats:{...stats,truncated:tools.stats.truncated||!history.coverage.complete||!notes.coverage.complete||state.coverage.olderToolCallsOmitted>state.omittedOlderToolCalls,

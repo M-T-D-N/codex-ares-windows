@@ -166,8 +166,9 @@ export class LunaAppServer{
     }
     if(this.child===state){this.draining=true;this.retireIfDrained(state);}
   }
-  rpc(method,params,state=this.child){
+  rpc(method,params,state=this.child,signal){
     if(!state||state.exited)return Promise.reject(problem('evaluator_process','Evaluator unavailable'));
+    if(signal?.aborted)return Promise.reject(signal.reason);
     const id=this.nextId++;
     const wait=deferred();
     this.pending.set(id,{wait,state});
@@ -177,7 +178,13 @@ export class LunaAppServer{
     }catch(error){
       this.pending.delete(id);wait.reject(error);
     }
-    return wait.promise;
+    if(!signal)return wait.promise;
+    const cancel=()=>{
+      this.pending.delete(id);
+      wait.reject(signal.reason);
+    };
+    signal.addEventListener('abort',cancel,{once:true});
+    return wait.promise.finally(()=>signal.removeEventListener('abort',cancel));
   }
   onData(state,data){
     if(state!==this.child||state.exited)return;
@@ -326,8 +333,10 @@ export class LunaAppServer{
       await this.start();
       const state=this.child;flight.epoch=state.epoch;
       if(flight.abortError)throw flight.abortError;
+      const provider=state.aresProvider;
       const started=await this.rpc('thread/start',{
         model:'gpt-6-luna',cwd:this.cwd,ephemeral:true,sandbox:'read-only',
+        ...(provider?{modelProvider:provider}:{}),
         // This independent judge does not need the generic coding-agent base.
         // The override is ephemeral; global user instructions and Main are untouched.
         approvalPolicy:'never',baseInstructions:INSTRUCTIONS,developerInstructions:INSTRUCTIONS,
@@ -338,6 +347,8 @@ export class LunaAppServer{
       const threadId=started?.thread?.id;
       if(typeof threadId!=='string'||!threadId)throw problem('evaluator_protocol','Missing thread ID');
       flight.threadId=threadId;this.threads.set(threadId,flight);
+      if(provider && (started.modelProvider!==provider || started.model!=='gpt-6-luna'))
+        throw problem('evaluator_model_mismatch','Evaluator route changed');
       flight.selectedModel=typeof started.model==='string'?started.model:'UNKNOWN';
       this.note({type:'evaluator_thread_started',epoch:flight.epoch,threadId,trace:flight.trace??null,
         selectedModel:flight.selectedModel,responseModel:'UNKNOWN',

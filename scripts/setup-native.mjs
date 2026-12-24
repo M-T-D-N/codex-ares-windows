@@ -5,12 +5,14 @@ import {createHash} from 'node:crypto';
 import {gunzipSync} from 'node:zlib';
 import {execFileSync} from 'node:child_process';
 import {parseArgs} from 'node:util';
+import {readLineEndingOverlay,applyLineEndingOverlay} from './source-line-endings.mjs';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const read=p=>JSON.parse(readFileSync(p,'utf8').replace(/^\uFEFF/,''));
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const lock=read(join(root,'patches/codex/upstream.lock.json'));
 const base=read(join(root,'patches/codex/base-files.json'));
 const changed=read(join(root,'patches/codex/modified-files.json')).files;
+const overlay=readLineEndingOverlay(root,lock,base,changed);
 const {values}=parseArgs({options:{archive:{type:'string'},source:{type:'string'}}});
 const source=resolve(values.source??join(root,'build/source'));
 const archive=resolve(values.archive??join(root,'build/codex-base.tar.gz'));
@@ -66,6 +68,10 @@ if(git(['write-tree']).trim()!==lock.baseTree)throw Error('Clean base tree misma
 // Refresh stat data after index-info mode changes before Windows --index checks.
 git(['update-index','--refresh']);
 git(['apply','--check','--index',patch]);git(['apply','--index',patch]);
+// Preserve the locked cumulative patch. The separately pinned SQL-only overlay
+// restores deployed CRLF bytes without changing SQL content or original modes.
+const overlayPaths=applyLineEndingOverlay(source,overlay);
+for(let i=0;i<overlayPaths.length;i+=100)git(['add','-f','--',...overlayPaths.slice(i,i+100)]);
 const expected={...base,...changed};
 for(const [rel,meta]of Object.entries(expected)){
   if(meta.state==='deleted'){if(existsSync(join(source,rel)))throw Error('Deleted file survived');continue;}
@@ -76,5 +82,5 @@ const nativeIdentity=createHash('sha256');
 for(const rel of Object.keys(expected).sort())if(expected[rel].state!=='deleted'&&expected[rel].mode!=='120000')nativeIdentity.update(rel+'\0'+sha(readFileSync(join(source,rel)))+'\n');
 const sourceIdentity=nativeIdentity.digest('hex');
 if(sourceIdentity!==lock.sourcePreparation.sourceContentSha256)throw Error('Native regular-file identity differs');
-const result={sourceIdentity,physicalSymlinks:false,symlinkMode:'Git index120000 plus link text; prior WinError1314 remains a physical symlink limitation',status:'restored',baseFiles:files.length,modifiedFiles:lock.patch.modifiedFiles,newFiles:lock.patch.newFiles,patchApplied:1,tree:lock.restoredTree,fullContentAndGitModesMatch:true,modelCalls:0};
+const result={sourceIdentity,physicalSymlinks:false,symlinkMode:'Git index120000 plus link text; prior WinError1314 remains a physical symlink limitation',status:'restored',baseFiles:files.length,modifiedFiles:lock.patch.modifiedFiles,newFiles:lock.patch.newFiles,patchApplied:1,lineEndingOverlayApplied:overlayPaths.length,tree:lock.restoredTree,fullContentAndGitModesMatch:true,modelCalls:0};
 writeFileSync(join(dirname(source),'restore-result.json'),JSON.stringify(result,null,2)+'\n');console.log(JSON.stringify(result));

@@ -1,7 +1,11 @@
 import { createServer } from 'node:net';
 import { chmodSync } from 'node:fs';
-import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { validUuid } from '../selection/capability.mjs';
 const LIMIT=2_000_000;
+function handshakeProof(token, role, transcript) {
+  return createHmac('sha256',token).update('ares-auth-v2:'+role+'\n'+transcript).digest();
+}
 export function frame(value) {
   const body=Buffer.from(JSON.stringify(value));
   if (!body.length || body.length>LIMIT) throw new Error('Frame size rejected');
@@ -9,7 +13,7 @@ export function frame(value) {
   return Buffer.concat([header,body]);
 }
 export class PilotBridge {
-  constructor({socketPath,tcp,record=()=>{},controllerForCheckpoint}) {
+  constructor({socketPath,tcp,record=()=>{},controllerForCheckpoint,capability}) {
     if(typeof controllerForCheckpoint!=='function')throw new Error('Generation controller required');
     if(tcp) {
       if(socketPath || tcp.host!=='127.0.0.1' || !Number.isInteger(tcp.port)
@@ -19,7 +23,7 @@ export class PilotBridge {
     } else if(typeof socketPath!=='string' || !socketPath || process.platform==='win32') {
       throw new Error('Windows requires the explicit authenticated loopback transport');
     }
-    Object.assign(this,{socketPath,tcp,record,controllerForCheckpoint});
+    Object.assign(this,{socketPath,tcp,record,controllerForCheckpoint,capability});
     this.sockets=new Set();this.owners=new Set();
   }
   async start() {
@@ -28,6 +32,8 @@ export class PilotBridge {
       const abort=new AbortController();
       let buffer=Buffer.alloc(0),processing=false,owner=null,controller=null,failed=false;
       let authenticated=!this.tcp;
+      let advertised=null;
+      let challenge=null;
       const fail=(error)=>{
         if(failed)return;
         failed=true;clearTimeout(authTimer);
@@ -52,6 +58,28 @@ export class PilotBridge {
       const authTimer=this.tcp?setTimeout(()=>fail(),5000):null;
       const processMessage=async p=>{
         if(!authenticated) {
+          if(this.capability){
+            const launchId=this.capability.launchId;
+            if(p?.protocol!==2 || p.launchId!==launchId || !validUuid(p.clientNonce))
+              throw new Error('Invalid launch authentication');
+            if(!challenge){
+              if(p.type!=='authenticate-v2' || Object.keys(p).length!==4)
+                throw new Error('Launch authentication required');
+              const serverNonce=randomUUID(),clientNonce=p.clientNonce;
+              challenge={clientNonce,serverNonce,transcript:[launchId,clientNonce,serverNonce].join('\n')};
+              return {type:'challenge-v2',protocol:2,launchId,clientNonce,serverNonce,
+                proof:handshakeProof(this.tcp.token,'server',challenge.transcript).toString('hex')};
+            }
+            if(p.type!=='authenticate-v2-proof' || Object.keys(p).length!==6
+              || p.clientNonce!==challenge.clientNonce || p.serverNonce!==challenge.serverNonce
+              || typeof p.proof!=='string' || !/^[0-9a-f]{64}$/.test(p.proof)
+              || !timingSafeEqual(Buffer.from(p.proof,'hex'),handshakeProof(this.tcp.token,'client',challenge.transcript)))
+              throw new Error('Launch authentication rejected');
+            authenticated=true;clearTimeout(authTimer);
+            const {clientNonce,serverNonce,transcript}=challenge;challenge=null;
+            return {type:'authenticated-v2',protocol:2,launchId,clientNonce,serverNonce,
+              proof:handshakeProof(this.tcp.token,'accepted',transcript).toString('hex')};
+          }
           if(!p || p.type!=='authenticate' || Object.keys(p).length!==2 || typeof p.token!=='string')
             throw new Error('Transport authentication required');
           const actual=Buffer.from(p.token),expected=Buffer.from(this.tcp.token);
@@ -60,13 +88,39 @@ export class PilotBridge {
           authenticated=true;clearTimeout(authTimer);
           return {type:'authenticated'};
         }
+        if(this.capability && p?.type==='capability-query-v2'){
+          if(!this.tcp || !validUuid(p.challenge) || Object.keys(p).length!==3
+            || p.launchId!==this.capability.launchId)throw new Error('Invalid capability query');
+          if (!owner) {
+            try { advertised=await this.capability.refresh(); } catch { advertised=null; }
+          }
+          const ready=!!advertised?.bases.length && this.capability.current()===advertised;
+          return {type:'capability',protocol:2,challenge:p.challenge,ready,launchId:p.launchId,
+            provider:ready?advertised.provider:null,serviceEpoch:ready?advertised.serviceEpoch:null,
+            controllerEpoch:ready?advertised.controllerEpoch:null,bases:ready?advertised.bases:[]};
+        }
+        if(this.capability && (!advertised || this.capability.current()!==advertised
+          || p?.launchId!==advertised.launchId || p.serviceEpoch!==advertised.serviceEpoch
+          || p.controllerEpoch!==advertised.controllerEpoch
+          || (p.type==='checkpoint' && !advertised.bases.includes(p.model)))) {
+          throw new Error('Capability missing or changed');
+        }
         if(!controller){
+          if(p?.type!=='checkpoint')throw new Error('Expected first checkpoint');
           const candidateOwner=JSON.stringify([p.threadId,p.turnId]);
           if(this.owners.has(candidateOwner))throw new Error('Duplicate owner');
           owner=candidateOwner;this.owners.add(owner);
-          controller=await this.controllerForCheckpoint(p);return controller.handle(p,abort.signal);
+          controller=await this.controllerForCheckpoint(p);
+          if(abort.signal.aborted || socket.destroyed) {
+            await controller.close?.();
+            throw abort.signal.reason ?? new Error('Connection closed during binding');
+          }
         }
-        return controller.handle(p,abort.signal);
+        const response=await controller.handle(p,abort.signal);
+        if(!this.capability)return response;
+        if(this.capability.current()!==advertised)throw new Error('Stale controller response');
+        return {...response,launchId:advertised.launchId,serviceEpoch:advertised.serviceEpoch,
+          controllerEpoch:advertised.controllerEpoch};
       };
       socket.on('data',chunk=>{
         if(failed)return;

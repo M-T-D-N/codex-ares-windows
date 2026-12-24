@@ -1,3 +1,4 @@
+import {baseModels, LUNA_ROUTE} from '../selection/selection.mjs';
 import {performance} from 'node:perf_hooks';
 import {randomUUID,createHash} from 'node:crypto';
 import {evaluationInput,validateJudgment,validateRequiredEvidence} from './policy.mjs';
@@ -5,7 +6,7 @@ import {hash} from '../common/hash.mjs';
 const identity=p=>({protocol:4,threadId:p.threadId,turnId:p.turnId,step:p.step,connectionEpoch:p.connectionEpoch});
 const keyOf=p=>JSON.stringify([p.threadId,p.turnId,p.adviceBasis?.ownerId]);
 export function validateContinuousCheckpoint(p){
-  if(p?.protocol!==4||p.type!=='checkpoint'||!['gpt-6-astra','gpt-6-sol','gpt-6.1-sol','gpt-6.1-terra'].includes(p.model)
+  if(p?.protocol!==4||p.type!=='checkpoint'||!baseModels.includes(p.model)
     ||!['threadId','turnId','connectionEpoch'].every(k=>typeof p[k]==='string'&&p[k].length>0&&p[k].length<200)
     ||!Number.isSafeInteger(p.step)||p.step<1||!Array.isArray(p.supportedEfforts)
     ||!p.supportedEfforts.every(e=>typeof e==='string')||!p.adviceBasis?.ownerId
@@ -22,18 +23,26 @@ export class ContinuousService{
     Object.assign(this,{evaluator,record,waitMs,clock,configRevision,retentionMs,taskForThread});this.targets=new Map();this.closed=false;
     this.judge={model:'gpt-6-luna',effort:'high',decisionSource:'llm/luna',...evaluator.descriptor};
   }
-  controller(p){
+  #pruneTargets(now) {
+    for (const [key, target] of this.targets) {
+      if (!target.connected && !target.flight && now - target.touched > this.retentionMs)
+        this.targets.delete(key);
+    }
+  }
+  controller(p, selection = null){
     validateContinuousCheckpoint(p);
     if(this.closed)throw new Error('Continuous service stopped');
     const now=this.clock();
-    for(const[k,t]of this.targets)if(!t.connected&&!t.flight&&now-t.touched>this.retentionMs)this.targets.delete(k);
+    this.#pruneTargets(now);
     const key=keyOf(p);
     let t=this.targets.get(key);
     if(!t){t={key,lastStep:0,failures:0,cooldownUntil:0,flight:null,connected:false,touched:now};this.targets.set(key,t);}
     if(t.connected||p.step<=t.lastStep)throw new Error('Duplicate owner or generation');
+    // Only the selected route's metadata shares this target's lifetime.
+    t.selection=selection;
     t.connected=true;t.epoch=p.connectionEpoch;t.touched=now;
     const connection=new AbortController();
-    const close=()=>{connection.abort(new Error('Native connection closed'));t.connected=false;t.touched=this.clock();};
+    const close=()=>{if(connection.signal.aborted)return;connection.abort(new Error('Native connection closed'));t.connected=false;t.touched=this.clock();};
     return {handle:(message,signal)=>this.handle(t,message,AbortSignal.any([connection.signal,signal].filter(Boolean))),
       close};
   }
@@ -64,6 +73,7 @@ export class ContinuousService{
       supported:p.supportedEfforts,accepted:p.adviceBasis.acceptedInputRevision,settings:p.adviceBasis.settingsRevision});
     let reply;
     if(p.adviceBasis.settingsRevision!==0)reply=this.degraded(t,p,'manual_owner');
+    else if(!p.supportedEfforts.length)reply=this.degraded(t,p,'unsupported_catalog');
     else if(t.flight)reply=this.degraded(t,p,'prior_evaluation_cleanup_pending');
     else if(t.permanent && (t.permanent.scope==='config'?t.permanent.revision===this.configRevision:t.permanent.revision===revision))reply=this.degraded(t,p,t.permanent.reason,{suppressed:true});
     else if(this.clock()<t.cooldownUntil)reply=this.degraded(t,p,'cooldown',{remainingMs:Math.ceil(t.cooldownUntil-this.clock())});
@@ -135,12 +145,29 @@ export class ContinuousService{
         permanent:!!error.permanent,localTokens:error.localTokens??null});
     }finally{clearTimeout(timer);parentSignal?.removeEventListener('abort',propagate);}
   }
-  status(){for(const[k,t]of this.targets)if(!t.connected&&!t.flight&&this.clock()-t.touched>this.retentionMs)this.targets.delete(k);return {mode:'luna-continuous-1',decisionSource:this.judge.decisionSource,judgeModel:this.judge.model,judgeEffort:this.judge.effort,targets:[...this.targets.values()].map(t=>({
-    key:t.key,lastGeneration:t.lastStep,connected:t.connected,evaluationPending:!!t.flight,
-    cooldownRemainingMs:Math.max(0,t.cooldownUntil-this.clock()),suspendedReason:t.permanent?.reason??null,
-    lastOutcome:t.lastOutcome??null,lastReason:t.lastReason??null,lastRecommendedEffort:t.lastRecommendedEffort??null,
-    state:t.flight?'evaluation_pending':!t.connected?'connection_closed':t.lastReason==='manual_owner'?'manual_fixed':
-      this.clock()<t.cooldownUntil?'recovery_wait':t.lastOutcome===this.judge.decisionSource?'automatic':'native_baseline'})),
-    productionCallLimit:null};}
+  status() {
+    const now = this.clock();
+    this.#pruneTargets(now);
+    const {decisionSource, model: judgeModel, effort: judgeEffort} = this.judge;
+    const targets = Array.from(this.targets.values(), t => {
+      const cooldownRemainingMs = Math.max(0, t.cooldownUntil - now);
+      let state = 'native_baseline';
+      if (t.flight) state = 'evaluation_pending';
+      else if (!t.connected) state = 'connection_closed';
+      else if (t.lastReason === 'manual_owner') state = 'manual_fixed';
+      else if (cooldownRemainingMs > 0) state = 'recovery_wait';
+      else if (t.lastOutcome === decisionSource) state = 'automatic';
+      return {
+        key: t.key, lastGeneration: t.lastStep, connected: t.connected, evaluationPending: !!t.flight,
+        cooldownRemainingMs, suspendedReason: t.permanent?.reason ?? null,
+        lastOutcome: t.lastOutcome ?? null, lastReason: t.lastReason ?? null,
+        lastRecommendedEffort: t.lastRecommendedEffort ?? null, state,
+        ...(t.selection && {
+          selectionAlias: t.selection.alias, mainModel: t.selection.model, route: t.selection.route,
+        }),
+      };
+    });
+    return {mode: LUNA_ROUTE, decisionSource, judgeModel, judgeEffort, targets, productionCallLimit: null};
+  }
   async close(){this.closed=true;await this.evaluator.close();}
 }

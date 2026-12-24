@@ -17,3 +17,16 @@ test('context diagnostics cross package boundary as one UUID',()=>{
  assert.match(s,/ContextTraceThreadId must be one exact/);assert.ok(s.includes("$packagedArgs+=' -ContextTraceThreadId '+$ContextTraceThreadId"));
  assert.ok(s.includes('$env:CODEX_CONTEXT_TRACE_THREAD_ID=$ContextTraceThreadId'));
 });
+test('launcher admits the four locked companions for the current candidate', () => {
+  const lock = JSON.parse(readFileSync(new URL('../../patches/codex/upstream.lock.json', import.meta.url), 'utf8'));
+  const release = lock.nativeVersion.replace(/^codex-cli /, '');
+  const companions = lock.companions.map(({name}) => ({path: 'bundle/' + name, sourceRelease: release}));
+  const manifest = {native: {path: 'bundle/codex.exe', sourceRelease: release}, companions};
+  assert.equal(companions.length, 4);
+  validateCompanionRelease(manifest);
+  for (const missing of companions) {
+    assert.throws(() => validateCompanionRelease({...manifest, companions: companions.filter(c => c !== missing)}), /release combination/);
+  }
+  const mixed = companions.map((c, i) => i === 0 ? {...c, sourceRelease: '0.177.2'} : c);
+  assert.throws(() => validateCompanionRelease({...manifest, companions: mixed}), /release combination/);
+});

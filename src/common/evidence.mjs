@@ -7,19 +7,32 @@ const bytes = text => Buffer.byteLength(text ?? '', 'utf8');
 export function preview(text, limit, tokenLimit) {
   if (bytes(text) <= limit && tokens(text)<=tokenLimit) return text;
   if (limit < bytes(MARKER) || tokenLimit<tokens(MARKER)) return '';
-  const chars = Array.from(text); // Unicode code points, not UTF-16 halves.
+  // One retained code point needs at least one byte and at most two UTF-16
+  // units. The extra pair keeps any cut surrogate outside the usable window.
+  const window = 2 * limit + 2;
+  const large = text.length > 2 * window;
+  const first = Array.from(large ? text.slice(0, window) : text);
+  const last = large ? Array.from(text.slice(-window)) : first;
+  // Keep the original bisection probes. BPE sizes are not monotone.
+  let length = large ? text.length : first.length;
+  if (large) {
+    const pairs = /[\uD800-\uDBFF][\uDC00-\uDFFF]/g;
+    while (pairs.test(text)) length--;
+  }
   const fit = (slice, byteBudget, tokenBudget) => {
-    let lo=0,hi=chars.length;
+    let lo=0,hi=length;
     while(lo<hi){
-      const mid=Math.ceil((lo+hi)/2),candidate=slice(mid);
+      const mid=Math.ceil((lo+hi)/2);
+      if(mid>byteBudget){hi=mid-1;continue;}
+      const candidate=slice(mid);
       if(bytes(candidate)<=byteBudget&&tokens(candidate)<=tokenBudget)lo=mid;
       else hi=mid-1;
     }
     return slice(lo);
   };
-  const head=fit(n=>chars.slice(0,n).join(''),Math.floor((limit-bytes(MARKER))*.75),
+  const head=fit(n=>first.slice(0,n).join(''),Math.floor((limit-bytes(MARKER))*.75),
     Math.floor((tokenLimit-tokens(MARKER))*.75));
-  let tail=fit(n=>n?chars.slice(-n).join(''):'',limit-bytes(head+MARKER),
+  let tail=fit(n=>n?last.slice(-n).join(''):'',limit-bytes(head+MARKER),
     Math.max(0,tokenLimit-tokens(head+MARKER)));
   // BPE boundaries are not additive. Verify the final preview, including its marker.
   while(bytes(head+MARKER+tail)>limit||tokens(head+MARKER+tail)>tokenLimit){
