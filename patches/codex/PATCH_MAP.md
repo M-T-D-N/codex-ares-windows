@@ -4,7 +4,7 @@
 
 ## Reconstruct and verify
 
-Use the pinned archive and the supplied setup script. The [cumulative patch](native.patch) changes 48 existing files and adds 10 files. [The line-ending overlay](crlf-overlay-evidence.json) separately preserves 81 deployed SQL migration byte sequences. Both steps are needed to match the [file inventory](modified-files.json). Check the [base inventory](base-files.json) before applying either step. The restored Git tree is `5f06827012ab8d0f41e0761682623ff82df5a3fd`.
+Use the pinned archive and the supplied setup script. The [cumulative patch](native.patch) changes 48 existing files and adds 10 files. [The line-ending overlay](crlf-overlay-evidence.json) separately preserves 81 deployed SQL migration byte sequences. Both steps are needed to match the [file inventory](modified-files.json). Check the [base inventory](base-files.json) before applying either step. The restored Git tree is `124b2972e2dd887a17589499d90e0a64926c3601`.
 
 ## Code paths
 

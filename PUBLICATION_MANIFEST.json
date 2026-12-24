@@ -5,12 +5,12 @@
   "pilotDocument": "docs/pilot-results.md",
   "pilotDataOrReplayHarnessIncluded": false,
   "nativeBase": "cc8ab2ea5654c15673ca3095fee461c88429a0c3",
-  "restoredTree": "5f06827012ab8d0f41e0761682623ff82df5a3fd",
-  "nativeSourceContentSha256": "154fc82eb439b5bfa07d6c4df66d436811e7628d430572e72a7dc2af1e4369e8",
+  "restoredTree": "124b2972e2dd887a17589499d90e0a64926c3601",
+  "nativeSourceContentSha256": "234786d00db3c1854bea32dbbc5ab339ed51742879bc7e0300fecdbc3fdad422",
   "runtimeDependencies": "Pinned gpt-tokenizer installed by setup; no dependency tree distributed",
   "binaryDistribution": false,
-  "qualification": "Final source preview. One live Windows profile verified Astra 6.3-Ares, interruption, compaction and recovery. See docs/validation.md for limits. No clean-machine claim or full independent native patch review.",
-  "sourceSnapshotSha256": "d3d6412ce37f6152a25573c6d5a6016e3fd44c6abfe097ed0ba512cd1275571d",
+  "qualification": "Preview.7 maintenance correction. Local Windows tests with simulated providers. The live Desktop trial belongs to preview.6. No fresh PC trial or independent line-by-line native patch audit. See docs/validation.md.",
+  "sourceSnapshotSha256": "3c1bbb8643bf92833b18fa5d9531843e197f3745a773120efd4397bf2582b375",
   "sourceSnapshotMethod": "sha256(sorted POSIX path + NUL + file sha256 + LF), excludes publication manifest",
   "files": [
     {
@@ -40,8 +40,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "bytes": 17922,
-      "sha256": "752342ca6918d37cd21f00a5fd58d4be1245ba234c5799927c654ac0718b62c6"
+      "bytes": 18519,
+      "sha256": "d8beab97d953a711590502db69e60474319090c0b5013aeee88011c864f7117b"
     },
     {
       "path": "LICENSE",
@@ -55,13 +55,13 @@
     },
     {
       "path": "README.ko.md",
-      "bytes": 3664,
-      "sha256": "ed51ad409f9f6ac0e88ccc00ed21b13cc9a04e4fdff9fa7d96d965f80456c363"
+      "bytes": 4069,
+      "sha256": "a36dd20fd691aa5e7b0ea7150017817a257221e17b3b0308c20bda51a8ce6416"
     },
     {
       "path": "README.md",
-      "bytes": 3589,
-      "sha256": "bf2cec1dc9ed5c4022299bbf811d8a485dfb6e87eea41d2ff6afed466f5ca35c"
+      "bytes": 3915,
+      "sha256": "bbfc338afda34979ee833bcd61a00eec814866790bbb21f0c02d8ee079e05d1b"
     },
     {
       "path": "README.zh-CN.md",
@@ -95,13 +95,13 @@
     },
     {
       "path": "docs/changes.ko.md",
-      "bytes": 16586,
-      "sha256": "bbc3924b08cd87e75c53db522fc56339c7f3c0cd6f9411c935a0090775b828d5"
+      "bytes": 17223,
+      "sha256": "495789c95f7fb5cc8fd5e756a3c0dd429388c10da949750a982aa3e9d0d2dc80"
     },
     {
       "path": "docs/compatibility.md",
-      "bytes": 1988,
-      "sha256": "e4b4d702bf2c5c90600ee152567b9775c97503b9857fcebb3b7ee09e5b83b4a7"
+      "bytes": 2052,
+      "sha256": "acceb72e649aa1ef7b675b28e91b5cbbe23eac34d5dfdc7b118bc004eba2e149"
     },
     {
       "path": "docs/desktop-261016-candidate.md",
@@ -160,8 +160,8 @@
     },
     {
       "path": "docs/validation.md",
-      "bytes": 50539,
-      "sha256": "d24f6d0bb658dc3ee3977d0f1706268574f31389a9b8313fe054e50ec7bb1cac"
+      "bytes": 53372,
+      "sha256": "9674414931186f3c68115150199da4196c1ca836e21959c10223f5355014c9e9"
     },
     {
       "path": "licenses/Apache-2.0.txt",
@@ -186,17 +186,17 @@
     {
       "path": "package-lock.json",
       "bytes": 702,
-      "sha256": "2e4fe4c916bee1cd81c83feb9b78466e2b87afd4793bf8ad4cc8f093354a2e5a"
+      "sha256": "2c3be9a4feb3ea71267a9ef3856c25870d60891aff81a718f5469eba792dc3a0"
     },
     {
       "path": "package.json",
       "bytes": 404,
-      "sha256": "e53a11735a27ce0e0184b7ba0a8faafb3eea1e01fd81b26bc7e66ad7d6af1c57"
+      "sha256": "4a254fb3686a70c62c8f0d0b2622dc9b24adbedbbad4168fd7c9105d50e05a04"
     },
     {
       "path": "patches/codex/PATCH_MAP.md",
       "bytes": 1981,
-      "sha256": "cc3ebf0787ceb99804680175eb695da5f5177759e402f63650bdf4fb7ba4e1a8"
+      "sha256": "2bcc610da0bd3e20bbbefc8543f58658185d5e87b7c5cae86c00795555e06c11"
     },
     {
       "path": "patches/codex/base-files.json",
@@ -206,7 +206,7 @@
     {
       "path": "patches/codex/crlf-overlay-evidence.json",
       "bytes": 31883,
-      "sha256": "d98f439ca1f79523ea8e2eb494486e51bbe20e0c0ef8bf8a368701dc8902b338"
+      "sha256": "f81001894b484566aa73af4d05d86b6fa7fe9f2fa823b064f2fc5616c4849e75"
     },
     {
       "path": "patches/codex/desktop-26.1023.6123.0.protocol.json",
@@ -261,17 +261,17 @@
     {
       "path": "patches/codex/modified-files.json",
       "bytes": 24657,
-      "sha256": "796f25f3748858bd9dc7a52476d8fb7772604370623bf02a0bd97d3d4f95827c"
+      "sha256": "7e2d1075e7cae037c55e4f1dd52fcdddef5af6573152f91eb2e13bb98a2c4c74"
     },
     {
       "path": "patches/codex/native.patch",
-      "bytes": 1317701,
-      "sha256": "65c6148c684364f25f3b3a36bb132a4619c59402bd419a148e55a5971943b7b6"
+      "bytes": 1321288,
+      "sha256": "7fa353996cf0735a49f49035c4cfd104289903062a86e6217d045c5c1e7d3a2f"
     },
     {
       "path": "patches/codex/upstream.lock.json",
-      "bytes": 6781,
-      "sha256": "bf899f92fe2a830deb114532623892cd07a43130fdeaa6814b55614a2445a65c"
+      "bytes": 7188,
+      "sha256": "f56818069da5ec9244b57b9807ec13f7ab400fa06fbc019d44355ba3d14fc537"
     },
     {
       "path": "scripts/backend-discovery.ps1",
@@ -390,8 +390,8 @@
     },
     {
       "path": "src/luna/app-server.mjs",
-      "bytes": 27784,
-      "sha256": "fab867a57a60738b37b49a0d0ea33e2d50e135a05e8b170a52ae37e4ac038310"
+      "bytes": 28607,
+      "sha256": "23dd042e4c5a1dfae9cf5d8a41d86104322628e3c8cfdedc991ad3a95deac440"
     },
     {
       "path": "src/luna/continuous.mjs",
@@ -420,8 +420,8 @@
     },
     {
       "path": "src/selection/services.mjs",
-      "bytes": 2497,
-      "sha256": "e1c1752ee2d39799850b5262420f6185e80dfb4755a5b4eba3c7f95f9c8cb337"
+      "bytes": 2621,
+      "sha256": "c937eb197160bf96faea992256ec8fc0d3a714151036249e30b0a26657c65e6c"
     },
     {
       "path": "tests/backend-discovery.ps1",
@@ -460,8 +460,8 @@
     },
     {
       "path": "tests/synthetic-catalog.mjs",
-      "bytes": 996,
-      "sha256": "893da1d0121a283c11c77a4f7243cb48b6695276be9d82ffa495accaf2117a15"
+      "bytes": 1040,
+      "sha256": "9dac7e72cfa6a53db0a3a26e60ea792b0ceb7f4bbae1bef288cc1de01aed7d1d"
     },
     {
       "path": "tests/unit/ares-feature-start.test.mjs",
@@ -480,8 +480,8 @@
     },
     {
       "path": "tests/unit/capability.test.mjs",
-      "bytes": 12235,
-      "sha256": "8368d51ff8ed7acd0c7c7cfc79a2af9bb92eb407c8caeafd3a1073f705955bcd"
+      "bytes": 14455,
+      "sha256": "834b4099aad997ac7f01571ab3f90c6c83b28c953c900ed794a20452133ddd84"
     },
     {
       "path": "tests/unit/companion-release163.test.mjs",
@@ -535,8 +535,8 @@
     },
     {
       "path": "tests/unit/luna-app-server.test.mjs",
-      "bytes": 31524,
-      "sha256": "e7a450abe9590172ff171c101ef84fffa72a0fe2f4dc3963a69ec3d83c997301"
+      "bytes": 34373,
+      "sha256": "da8f938f26adb46daa5ea7cb22ce4e7541598d002196a04eb6e67a0d4b167a86"
     },
     {
       "path": "tests/unit/luna-policy.test.mjs",

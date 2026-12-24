@@ -19286,7 +19286,7 @@ index d5b5981de046ecb753e0976a399ab591a30748fd..1323465933a966ca6076f72844360f44
          for contributor in self.services.extensions.turn_lifecycle_contributors() {
              contributor
 diff --git a/codex-rs/core/src/session/step_activation.rs b/codex-rs/core/src/session/step_activation.rs
-index fa9c3e5c2b5b344726c28229c21803f6cf8003ee..fa3a6f88206d4803dc05a334868a4038a4ea57a2 100644
+index fa9c3e5c2b5b344726c28229c21803f6cf8003ee..197b9bec9e1d1d796157169aa8677c8610f94217 100644
 --- a/codex-rs/core/src/session/step_activation.rs
 +++ b/codex-rs/core/src/session/step_activation.rs
 @@ -1,5 +1,6 @@
@@ -19304,7 +19304,7 @@ index fa9c3e5c2b5b344726c28229c21803f6cf8003ee..fa3a6f88206d4803dc05a334868a4038
  use codex_features::Feature;
  use codex_prompts::ResolvedModelMessages;
  use codex_protocol::config_types::CollaborationMode;
-@@ -250,7 +252,67 @@ impl LiveTurn {
+@@ -250,7 +252,85 @@ impl LiveTurn {
      }
  }
  
@@ -19325,6 +19325,24 @@ index fa9c3e5c2b5b344726c28229c21803f6cf8003ee..fa3a6f88206d4803dc05a334868a4038
 +}
 +
  impl Session {
++    // Check ownership without projecting history or holding a lock across controller I/O.
++    #[cfg(any(unix, windows))]
++    #[expect(
++        clippy::await_holding_invalid_type,
++        reason = "the revision must belong to the same active task"
++    )]
++    pub(super) async fn manual_step_owner(&self, turn: &TurnContext) -> Option<bool> {
++        let active = self.active_turn.lock().await;
++        let active_turn = active.as_ref()?;
++        let task = active_turn.task.as_ref()?;
++        if !std::ptr::eq(task.turn_context.as_ref(), turn) || task.cancellation_token.is_cancelled()
++        {
++            return None;
++        }
++        let revision = active_turn.turn_state.lock().await.external_settings_revision;
++        Some(revision != 0)
++    }
++
 +    #[cfg(any(unix, windows))]
 +    #[expect(
 +        clippy::await_holding_invalid_type,
@@ -19372,7 +19390,7 @@ index fa9c3e5c2b5b344726c28229c21803f6cf8003ee..fa3a6f88206d4803dc05a334868a4038
      pub(crate) async fn live_turn_settings(&self, turn_id: &str) -> Option<LiveTurn> {
          let active = self.active_turn.lock().await;
          let task = active.as_ref()?.task.as_ref()?;
-@@ -283,6 +345,25 @@ impl Session {
+@@ -283,6 +363,25 @@ impl Session {
          &self,
          turn_id: &str,
          update: TurnSettingsUpdate,
@@ -19398,7 +19416,7 @@ index fa9c3e5c2b5b344726c28229c21803f6cf8003ee..fa3a6f88206d4803dc05a334868a4038
      ) -> TurnSettingsUpdateOutcome {
          let updates_model_settings = update.model.is_some()
              || update.effort.is_some()
-@@ -311,6 +392,13 @@ impl Session {
+@@ -311,6 +410,13 @@ impl Session {
                  reason: reason.into(),
              };
          }
@@ -19412,7 +19430,7 @@ index fa9c3e5c2b5b344726c28229c21803f6cf8003ee..fa3a6f88206d4803dc05a334868a4038
          if update
              .model
              .as_ref()
-@@ -372,7 +460,10 @@ impl Session {
+@@ -372,7 +478,10 @@ impl Session {
  
          // Confirm the task we originally targeted is still running.
          let active = self.active_turn.lock().await;
@@ -19424,7 +19442,7 @@ index fa9c3e5c2b5b344726c28229c21803f6cf8003ee..fa3a6f88206d4803dc05a334868a4038
              return TurnSettingsUpdateOutcome::TargetUnavailable;
          };
          if !target.matches(task) {
-@@ -385,6 +476,14 @@ impl Session {
+@@ -385,6 +494,14 @@ impl Session {
                  reason: "Turn settings changed concurrently. Retry the update.".into(),
              };
          }
@@ -19439,7 +19457,7 @@ index fa9c3e5c2b5b344726c28229c21803f6cf8003ee..fa3a6f88206d4803dc05a334868a4038
          let updated_settings = match prepared {
              Ok(settings) => settings,
              Err(reason) => return TurnSettingsUpdateOutcome::Rejected { reason },
-@@ -396,6 +495,12 @@ impl Session {
+@@ -396,6 +513,12 @@ impl Session {
          // safety checks together with applying the update under state and active_turn; no model
          // lookup or other preparation runs under these locks.
          let state = self.state.lock().await;
@@ -19452,7 +19470,7 @@ index fa9c3e5c2b5b344726c28229c21803f6cf8003ee..fa3a6f88206d4803dc05a334868a4038
          // Environment configuration can arrive before its executor connects. If this update
          // omits environments, use what the running turn's manager knows now.
          let current_environments = self.services.turn_environments.selections();
-@@ -435,6 +540,12 @@ impl Session {
+@@ -435,6 +558,12 @@ impl Session {
              return TurnSettingsUpdateOutcome::Rejected { reason };
          }
  
@@ -19895,10 +19913,10 @@ index 0000000000000000000000000000000000000000..f0771d9419a592aa41030490dc737d3b
 +}
 diff --git a/codex-rs/core/src/session/step_controller_luna.rs b/codex-rs/core/src/session/step_controller_luna.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..c39b0868947f14fc37538ddde4661609cf91c14e
+index 0000000000000000000000000000000000000000..69838f97d36ca97d9aa0b40e177696071283a2fe
 --- /dev/null
 +++ b/codex-rs/core/src/session/step_controller_luna.rs
-@@ -0,0 +1,753 @@
+@@ -0,0 +1,765 @@
 +//! Availability boundary for opt-in, continuously evaluated Ares turns.
 +//! Legacy Jev and critic-assisted exchanges remain in the parent module.
 +
@@ -20086,6 +20104,14 @@ index 0000000000000000000000000000000000000000..c39b0868947f14fc37538ddde4661609
 +        self.retry_after = None;
 +    }
 +
++    async fn connect_if_automatic(&mut self, session: &Session, turn: &TurnContext) -> Result<()> {
++        match session.manual_step_owner(turn).await {
++            Some(false) => self.connect_luna(turn).await,
++            Some(true) => Ok(()),
++            None => Err(failure("active turn changed before controller discovery")),
++        }
++    }
++
 +    async fn connect_luna(&mut self, turn: &TurnContext) -> Result<()> {
 +        let provider = &turn.config.model_provider_id;
 +        let capability = if let Some(stream) = self.connection.as_mut() {
@@ -20122,7 +20148,7 @@ index 0000000000000000000000000000000000000000..c39b0868947f14fc37538ddde4661609
 +        turn: &TurnContext,
 +        reason: &str,
 +    ) -> Result<Option<AppliedSettings>> {
-+        self.connect_luna(turn).await?;
++        let connection = self.connect_if_automatic(session, turn).await;
 +        let thread_id = session.thread_id().to_string();
 +        let Some(snapshot) = session
 +            .snapshot_step_decision(turn, &self.original_prompt, &self.latest_prompt)
@@ -20143,6 +20169,8 @@ index 0000000000000000000000000000000000000000..c39b0868947f14fc37538ddde4661609
 +            self.trace_luna(&thread_id, &turn.sub_id, None, "native_manual_owner");
 +            return Ok(None);
 +        }
++        // A manual setting accepted during discovery also takes priority over a lost connection.
++        connection?;
 +        let current = Arc::clone(&snapshot.guard.settings);
 +        let Some(base_model) =
 +            self.selected_base_model(current.selected_collaboration_mode().model())
@@ -20291,7 +20319,7 @@ index 0000000000000000000000000000000000000000..c39b0868947f14fc37538ddde4661609
 +        {
 +            return Err(failure("Ares generation features disabled"));
 +        }
-+        self.connect_luna(turn).await?;
++        let connection = self.connect_if_automatic(session, turn).await;
 +        let Some(snapshot) = session
 +            .snapshot_step_decision(turn, &self.original_prompt, &self.latest_prompt)
 +            .await
@@ -20305,6 +20333,8 @@ index 0000000000000000000000000000000000000000..c39b0868947f14fc37538ddde4661609
 +            self.last_effort = None;
 +            return Ok(None);
 +        }
++        // A manual setting accepted during discovery also takes priority over a lost connection.
++        connection?;
 +        let current = Arc::clone(&snapshot.guard.settings);
 +        let Some(base_model) =
 +            self.selected_base_model(current.selected_collaboration_mode().model())
@@ -20654,10 +20684,10 @@ index 0000000000000000000000000000000000000000..c39b0868947f14fc37538ddde4661609
 +}
 diff --git a/codex-rs/core/src/session/step_controller_tests.rs b/codex-rs/core/src/session/step_controller_tests.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..73807714f5e735e04181334aa5c44d94a2d7138d
+index 0000000000000000000000000000000000000000..8385b93eebe4677fe6a9e2b9a04912081aab57ae
 --- /dev/null
 +++ b/codex-rs/core/src/session/step_controller_tests.rs
-@@ -0,0 +1,1052 @@
+@@ -0,0 +1,1106 @@
 +//! Loopback fixtures for turn input provenance, settings ownership and cancellation.
 +#![cfg(windows)]
 +
@@ -21480,6 +21510,60 @@ index 0000000000000000000000000000000000000000..73807714f5e735e04181334aa5c44d94
 +        controller.last_effort.is_none(),
 +        "no captured-effort confirmation"
 +    );
++    session.abort_all_tasks(TurnAbortReason::Replaced).await;
++}
++
++#[tokio::test]
++async fn luna_manual_effort_skips_unavailable_controller() {
++    let (session, turn, mut controller) = luna_fixture().await;
++    let server = attached_bridge(&mut controller, &turn).await;
++    drop(server);
++    assert!(matches!(
++        session
++            .apply_turn_settings(
++                &turn.sub_id,
++                TurnSettingsUpdate {
++                    effort: Some(Some(ReasoningEffort::High)),
++                    ..Default::default()
++                }
++            )
++            .await,
++        TurnSettingsUpdateOutcome::Applied
++    ));
++    assert!(controller.before_sampling_luna(&session, &turn).await.unwrap().is_none());
++    assert!(controller.connection.is_none());
++    assert_eq!(controller.sequence, 0);
++    assert_eq!(turn.next_step_settings.load_full().reasoning_effort(), Some(&ReasoningEffort::High));
++    session.abort_all_tasks(TurnAbortReason::Replaced).await;
++}
++
++#[tokio::test]
++async fn luna_manual_effort_during_failed_refresh_wins() {
++    let (session, turn, mut controller) = luna_fixture().await;
++    let mut server = attached_bridge(&mut controller, &turn).await;
++    let waiting = controller.before_sampling_luna(&session, &turn);
++    let change = async {
++        let query = read_raw_frame(&mut server.stream).await;
++        assert_eq!(query["type"], "capability-query-v2");
++        assert!(matches!(
++            session
++                .apply_turn_settings(
++                    &turn.sub_id,
++                    TurnSettingsUpdate {
++                        effort: Some(Some(ReasoningEffort::High)),
++                        ..Default::default()
++                    }
++                )
++                .await,
++            TurnSettingsUpdateOutcome::Applied
++        ));
++        drop(server);
++    };
++    let (result, ()) = tokio::join!(waiting, change);
++    assert!(result.unwrap().is_none());
++    assert!(controller.connection.is_none());
++    assert_eq!(controller.sequence, 0);
++    assert_eq!(turn.next_step_settings.load_full().reasoning_effort(), Some(&ReasoningEffort::High));
 +    session.abort_all_tasks(TurnAbortReason::Replaced).await;
 +}
 +

@@ -21,7 +21,7 @@
     "nodeMinimum": "22",
     "nodeDependency": "gpt-tokenizer@4.0.0",
     "nodeLockFile": "package-lock.json",
-    "nodeLockSha256": "2e4fe4c916bee1cd81c83feb9b78466e2b87afd4793bf8ad4cc8f093354a2e5a",
+    "nodeLockSha256": "2c3be9a4feb3ea71267a9ef3856c25870d60891aff81a718f5469eba792dc3a0",
     "externalNativeDependency": {
       "name": "rusty_v8",
       "version": "152.2.0",
@@ -83,29 +83,29 @@
     "Relative source-only reconstruction inputs; pinned SQL CRLF overlay; no private runtime/build receipts"
   ],
   "sourcePreparation": {
-    "sourceContentSha256": "154fc82eb439b5bfa07d6c4df66d436811e7628d430572e72a7dc2af1e4369e8",
+    "sourceContentSha256": "234786d00db3c1854bea32dbbc5ab339ed51742879bc7e0300fecdbc3fdad422",
     "nativeFileCount": 11367,
-    "reviewedPredecessorIdentity": "f7ce7d81b83a4e3ba8c1b0e0424362605ce0aaefb6f0a28d33a608d1473a55e1",
+    "reviewedPredecessorIdentity": "154fc82eb439b5bfa07d6c4df66d436811e7628d430572e72a7dc2af1e4369e8",
     "lineEndingOverlay": {
       "path": "patches/codex/crlf-overlay-evidence.json",
-      "sha256": "d98f439ca1f79523ea8e2eb494486e51bbe20e0c0ef8bf8a368701dc8902b338",
+      "sha256": "f81001894b484566aa73af4d05d86b6fa7fe9f2fa823b064f2fc5616c4849e75",
       "changedFileCount": 81,
-      "inputSourceIdentity": "1c0d1ee4cfe117173c0410332ddb66d9081dd04015aba3f9b270bf5308e4d436"
+      "inputSourceIdentity": "8c5d820d8fbf700ec46fc0b94e301522044b13a55237e99921b5dab99274a912"
     },
     "method": "SHA256 of UTF-8 concatenation of sorted regular relative path + NUL + lowercase file SHA256 + LF; original Git mode120000 link text is verified separately and excluded from regular-file identity",
     "symlink": "Windows portable checkout uses link-text materialization and exact Git index mode120000. Physical symlink creation previously failed WinError1314; no claim of POSIX checkout.",
     "gitModes": "Pinned archive modes plus exact cumulative patch; full restoration must match restoredTree",
-    "status": "0.180.0 Windows source candidate, pending binary and GUI verification."
+    "status": "0.180.0 active-turn correction; fresh build and local Desktop verification required."
   },
   "patch": {
-    "sha256": "65c6148c684364f25f3b3a36bb132a4619c59402bd419a148e55a5971943b7b6",
+    "sha256": "7fa353996cf0735a49f49035c4cfd104289903062a86e6217d045c5c1e7d3a2f",
     "changedFiles": 58,
     "modifiedFiles": 48,
     "newFiles": 10,
     "deletedFiles": 0
   },
   "baseTree": "50f6bb9acd1de7aaf1275b376b4755e9282883d3",
-  "restoredTree": "5f06827012ab8d0f41e0761682623ff82df5a3fd",
+  "restoredTree": "124b2972e2dd887a17589499d90e0a64926c3601",
   "desktop": {
     "observedPackageVersion": "26.1218.5643.0",
     "observedVersion": "26.1218.5643.0",
@@ -131,12 +131,19 @@
     "protocolEvidence": {
       "path": "patches/codex/desktop-26.1218.5643.0.protocol.json",
       "sha256": "289889de0d6c416d6b063a6b19eeade6da2a59c908f9e2f584c1209881ab3dc6"
+    },
+    "protocolSourceReview": {
+      "schema": 1,
+      "upstream": "cc8ab2ea5654c15673ca3095fee461c88429a0c3",
+      "referenceSourceIdentity": "154fc82eb439b5bfa07d6c4df66d436811e7628d430572e72a7dc2af1e4369e8",
+      "sourceIdentity": "234786d00db3c1854bea32dbbc5ab339ed51742879bc7e0300fecdbc3fdad422",
+      "patchSha256": "7fa353996cf0735a49f49035c4cfd104289903062a86e6217d045c5c1e7d3a2f"
     }
   },
   "candidateAcceptance": {
     "status": "HOLD",
     "guiProvider": "NOT_RUN",
-    "scope": "Isolated GPT-6.3 Astra candidate. Local binary-bound proof required; GUI and live provider acceptance pending."
+    "scope": "Preview.7 requires a fresh local proof for each build. No live GUI or provider trial on this correction."
   },
   "runtimeSourceFiles": [
     "src/common/bridge.mjs",
@@ -155,9 +162,9 @@
     "src/selection/services.mjs"
   ],
   "historicalPredecessor": {
-    "upstream": "58a34cdec07973026e933ce8ee6d436df11d22b9",
-    "nativeVersion": "codex-cli 0.177.3",
-    "sourceIdentity": "f7ce7d81b83a4e3ba8c1b0e0424362605ce0aaefb6f0a28d33a608d1473a55e1",
-    "patchSha256": "d704c5b71829ec61e3a4ddad9780485002f6416056b66ad9b38f0df9230d28d2"
+    "upstream": "cc8ab2ea5654c15673ca3095fee461c88429a0c3",
+    "nativeVersion": "codex-cli 0.180.0",
+    "sourceIdentity": "154fc82eb439b5bfa07d6c4df66d436811e7628d430572e72a7dc2af1e4369e8",
+    "patchSha256": "65c6148c684364f25f3b3a36bb132a4619c59402bd419a148e55a5971943b7b6"
   }
 }

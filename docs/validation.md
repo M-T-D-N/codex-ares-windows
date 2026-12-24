@@ -1,6 +1,17 @@
 # Windows 0.180.0 validation
 
-## Local Windows results for the final source candidate
+## Preview.7 correction on Windows
+
+The [source lock](../patches/codex/upstream.lock.json) ties this patch to the unchanged preview.6 protocol reference. A new local comparison is required for each build. Restoration matched 11,367 regular files plus one Git link represented by its index mode and target text. The offline dev build produced the CLI and four companions with Rust and Cargo 1.99.1. The local CLI SHA-256 was `cc3ffbfe0117e962d6b648376bdb1297c7468be50b6fd1998fb25c73cf197c1e`. The public build reused the target. Doctor verified the bundle. Both schema profiles passed the local contract comparison against Desktop 26.1218.5643.0 x64. Windows PowerShell preflight checked 1,565 files without starting Desktop.
+
+- A loopback bridge with a simulated evaluator used the default 60-second timer. On preview.6 the second capability check failed after the idle interval for unsupported effort and missing evidence. The normal decision path survived in that run. With the fix all three connections remained ready after 60.5 seconds. The two skipped cases returned the same fallback reasons with zero evaluations. The normal case made one decision per step. Timer tests cover disconnect, the last concurrent owner, child replacement and repeat release.
+- The standard npm suite passed 353 tests with zero skips, including a late reply with reused thread and turn IDs across evaluator generations. Before that extra test, the corrected suite passed 352 tests. The first run had 332 passes, 19 failures and one skip. PowerShell 7 was missing from the test process PATH and the predecessor reference needed an explicit source binding. Both were corrected without changing machine settings or the old reference.
+- Focused Rust tests passed 81 core cases and six protocol cases. They include manual effort before unavailable controller discovery and a manual setting arriving during a failed refresh. The first core run had 13 passes and 68 setup failures because the temporary profiles did not match the inherited launcher storage contract. The repeat used a separate test home. The operating profile and storage guard were unchanged.
+- The compiled CLI passed 12 loopback checks across the four aliases (adaptive, user-disabled, ordinary). A separate interruption produced no extra generation in the next 1.2 seconds. Recovery on the same thread, V2 compaction and two process resumes passed. Simulated HTTP 429 recovered on 200 and stopped at the configured limit on another 429.
+
+These are local checks with simulated services. This correction has no new live GUI or provider trial, clean-machine installation, managed-policy host test or full independent native patch audit. It makes no claim about other Desktop versions, provider-internal reasoning, quality or savings.
+
+## Historical preview.6 local Windows results
 
 Restoration matched 11,367 regular files and the Git link mode and target text. Physical Windows symlink creation was not tested in this restoration. The offline CLI and four companions built using Rust and Cargo 1.99.1. The project build and the public build entry point produced the same five file hashes on this machine, reusing the same target. The CLI SHA-256 was `24845fdf45684d62c2d6f7c6d42987d96eda47afd5950e98b643d4fbf083ed09`. This comparison cannot establish reproducibility on another machine.
 
@@ -10,19 +21,19 @@ The standard npm suite passed 348 tests with no skips. Windows PowerShell 5.1 an
 
 The compiled CLI ran against a local mock provider and controller. The first test supplied an empty environment list. Effort reached High through fallback with zero controller checkpoints, so the adaptive test failed. Using the default local workspace, all four aliases passed three scenarios each. The adaptive case correlated the controller capture, notification and request at High in one turn. Disabling the feature rejected the alias. The ordinary model kept Medium. These twelve cases measure local routing with synthetic responses. They do not establish real-provider quality, billing, administrator-policy enforcement or fresh-PC installation.
 
-## Isolated CLI lifecycle and HTTP retry
+## Historical preview.6 isolated CLI lifecycle and HTTP retry
 
 The same CLI used a fresh test profile, a loopback provider and a mock controller. After the provider received a generation, the test held its response and sent `turn/interrupt`. The CLI emitted one interrupted terminal. No additional generation appeared in the following 1.2 seconds. The delayed reply did not appear in the thread. Recovery completed on the same thread. V2 compaction installed a synthetic marker. Two successive new CLI processes resumed using just the thread ID, returned Astra 6.3-Ares as the selection and sent that marker in their next requests. This checks persistence and routing. It does not measure summary quality or the GUI Stop button.
 
 A loopback HTTP server returned 429 followed by 200, then 429 followed by 429 in a separate session. With one stream retry and no request retries, the first turn completed and the second failed at the configured limit. Each of the four attempts had one terminal. The 429 events recorded the HTTP status, stage and error class without the test error body. The initial test asserted the wrong transport name and expected an error class on success. Correcting those test expectations required no CLI change. These cases exercise the compiled executable separately from the network-gated Rust suite. No live provider was rate-limited.
 
-## Verification boundary
+## Historical preview.6 verification boundary
 
 Desktop 26.1218.5643.0 initially ran its bundled app-server. After a manual launch from the Ares taskbar shortcut, the live Desktop, NodeService and Ares app-server matched the new launch receipt, creation times and executable paths. The app-server used the 0.180.0 CLI hash listed above. The manual launch occurred during an offline recovery copy. The writer check stopped the copy and the restart helper did not launch another instance. That incomplete copy cannot be used for recovery.
 
 The running profile matched the locally built public candidate for the CLI, four companions, 14 sidecar files and 1,546 dependencies. The 39 current source, script, patch and package files checked against the publication index also matched. Nine older protocol references are retained in the source archive only. The runtime comparison covers this Windows profile only.
 
-## Live Desktop and provider check
+## Historical preview.6 live Desktop and provider check
 
 On 24 December 2026 (Korea time), a user selected Astra 6.3-Ares and Medium in Desktop 26.1218.5643.0. An earlier test on the ordinary Astra entry had no adaptive trace. On the Ares entry, the evaluator requested Luna High and recommended Medium. The controller captured Medium and the Main request to gpt-6.3-astra completed in the same turn with the expected short answer. The recommendation kept the baseline effort. The change to High described above was a mock test.
 

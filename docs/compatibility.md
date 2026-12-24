@@ -8,6 +8,6 @@ A current backend observation requires the same-session Desktop → NodeService 
 
 ## Local Work on the same PC
 
-The Ares launcher passes its CLI path to the entire Desktop process. On Desktop 26.1120.6357.0, this also affected registered Core selection and the executable used for Local Work. In an earlier Ares run, the model app-server and the remote executor both ran the Ares CLI. Local Work connected, but its PowerShell command failed before the shell started. The final launcher uses the same launcher setting. A local shell or a successful Ares preflight does not test this remote path.
+The Ares launcher passes its CLI path to the entire Desktop process. On Desktop 26.1120.6357.0, this also affected registered Core selection and the executable used for Local Work. In an earlier Ares run, the model app-server and the remote executor both ran the Ares CLI. Local Work connected, but its PowerShell command failed before the shell started. The preview.7 correction retains that launcher setting. Its changes affect controller and evaluator lifetime only. A local shell or a successful Ares preflight does not test this remote path.
 
 Keep the standard Desktop launcher for PCs that depend on Local Work. Qualifying this combination requires a supported way for Desktop to select the Ares app-server separately, followed by a real GUI model and effort selection, a reply in that turn, and a successful remote PowerShell command on the same launch.

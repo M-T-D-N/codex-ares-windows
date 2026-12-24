@@ -1,8 +1,8 @@
 {
   "upstream": "cc8ab2ea5654c15673ca3095fee461c88429a0c3",
   "scope": "Source reconstruction, preserving 81 deployed SQL migration byte sequences",
-  "previousSourceIdentity": "1c0d1ee4cfe117173c0410332ddb66d9081dd04015aba3f9b270bf5308e4d436",
-  "preparedSourceIdentity": "154fc82eb439b5bfa07d6c4df66d436811e7628d430572e72a7dc2af1e4369e8",
+  "previousSourceIdentity": "8c5d820d8fbf700ec46fc0b94e301522044b13a55237e99921b5dab99274a912",
+  "preparedSourceIdentity": "234786d00db3c1854bea32dbbc5ab339ed51742879bc7e0300fecdbc3fdad422",
   "sqlLineEndingsOnly": [
     {
       "path": "codex-rs/state/goals_migrations/0001_thread_goals.sql",

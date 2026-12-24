@@ -227,3 +227,48 @@ test('only the provider/native/policy intersection survives in the live capabili
   f.evaluator.child.exited = true;
   assert.deepEqual(f.capability.supportedEfforts(model, ['high']), []);
 });
+
+for (const [reason, efforts] of [
+  ['unsupported_catalog', ['high']],
+  ['required_evidence_missing', ['medium']],
+]) {
+  test('bound ' + reason + ' turn survives idle and releases after disconnect', async t => {
+    t.mock.timers.enable({apis: ['setTimeout']});
+    syntheticCatalog(t, {realIdleTimer:true});
+    const launchId = randomUUID(), token = randomUUID();
+    const service = await startServices({
+      binary:'not-started.exe', evaluatorCwd:process.cwd(), token, launchId, record:()=>{},
+    });
+    t.after(() => service.close());
+    const evaluator = service.luna.evaluator;
+    const retire = t.mock.method(evaluator, 'retire', async state => { state.exited = true; });
+    let disconnect;
+    const send = await openSocket(service.bridge, {after: fn => {disconnect=fn;}});
+    await authenticate(send, launchId, token);
+    const query = () => send({type:'capability-query-v2', launchId, challenge:randomUUID()});
+    const {serviceEpoch, controllerEpoch} = await query();
+    const step = number => send({
+      protocol:4, type:'checkpoint', threadId:'main', turnId:'bound', step:number,
+      launchId, serviceEpoch, controllerEpoch, connectionEpoch:'epoch',
+      model:sol.model, selectionAlias:'Sol 6.2-Ares', route:'luna-continuous-1',
+      supportedEfforts:efforts, project:{rootUser:true,cwd:process.cwd(),workspaceRoots:[]},
+      adviceBasis:{ownerId:'owner',acceptedInputRevision:1,settingsRevision:0},
+      context:{schema:'CODEX_STEP_CONTROLLER_CONTEXT_V3',originalTurnPrompt:'',latestUserPrompt:'',
+        publicNotes:[],recentToolCalls:[]},
+    });
+    assert.equal((await step(1)).reason, reason);
+    t.mock.timers.tick(evaluator.idleMs + 1);
+    assert.equal(retire.mock.callCount(), 0);
+    const later = await query();
+    assert.equal(later.ready, true);
+    assert.equal(later.controllerEpoch, controllerEpoch);
+    assert.equal((await step(2)).reason, reason);
+    const closed = once([...service.bridge.sockets][0], 'close');
+    disconnect();
+    await closed;
+    assert.equal(service.bridge.owners.size, 0);
+    t.mock.timers.tick(evaluator.idleMs + 1);
+    assert.equal(retire.mock.callCount(), 1);
+    assert.equal(retire.mock.calls[0].arguments[1], 'idle');
+  });
+}

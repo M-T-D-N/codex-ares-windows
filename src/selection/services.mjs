@@ -11,16 +11,21 @@ export async function startServices({binary,evaluatorCwd,token,launchId,record,c
   async function controllerForCheckpoint(p) {
     const selected = resolveSelection(p);
     const controller = luna.controller(p, selected);
+    let release;
+    const close = () => {
+      try { controller.close(); } finally { release?.(); }
+    };
     try {
+      release = lunaEvaluator.retainTurn();
       record({type:'route_bound',route:selected.route,selectionAlias:selected.alias,model:selected.model,
         threadId:p.threadId,turnId:p.turnId,ownerId:p.adviceBasis.ownerId,connectionEpoch:p.connectionEpoch});
     } catch (error) {
       // The bridge cannot close a controller it hasn't received yet.
-      controller.close();
+      close();
       throw error;
     }
     return {
-      close: controller.close,
+      close,
       async handle(frame, signal) {
         if (frame.type === 'checkpoint') {
           assertSameSelection(frame, selected);

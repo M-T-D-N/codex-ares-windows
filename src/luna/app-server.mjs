@@ -315,8 +315,8 @@ export class LunaAppServer{
     return wait.promise;
   }
   pump(){
+    if(this.closed||this.draining||this.retiring||!this.queue.length)return;
     clearTimeout(this.idleTimer);this.idleTimer=null;
-    if(this.closed||this.draining||this.retiring)return;
     while(this.active.size<this.maxConcurrent&&this.queue.length){
       const flight=this.queue.shift();
       if(flight.signal?.aborted){
@@ -465,13 +465,31 @@ export class LunaAppServer{
     this.retire(state,'cleanup_timeout').catch(error=>this.note({type:'evaluator_retirement_unconfirmed',
       epoch:state.epoch,category:error.category??'UNKNOWN'}));
   }
+  // A bound Main turn may be running tools, or using native fallback with no Luna flight.
+  // Retain only its authenticated child. Never transfer a hold to a replacement process.
+  retainTurn(){
+    const state=this.child;
+    if(this.closed||!state?.initialized||state.exited||state.transport!=='open')
+      throw new Error('Evaluator not ready for turn');
+    state.turnOwners=(state.turnOwners??0)+1;
+    clearTimeout(this.idleTimer);this.idleTimer=null;
+    let released=false;
+    return ()=>{
+      if(released)return;
+      released=true;
+      if(--state.turnOwners===0&&this.child===state)this.idleRetire();
+    };
+  }
   idleRetire(){
     clearTimeout(this.idleTimer);
     if(this.closed)return;
     const state=this.child;
-    if(!state||state.exited)return;
+    const idle=()=>this.child===state && state?.initialized && !state.exited
+      && state.transport==='open' && !state.turnOwners && !this.closed
+      && !this.draining && this.active.size===0 && this.queue.length===0;
+    if(!idle())return;
     this.idleTimer=setTimeout(()=>{
-      if(this.active.size===0&&this.queue.length===0)this.retire(state,'idle').catch(()=>{});
+      if(idle())this.retire(state,'idle').catch(()=>{});
     },this.idleMs);
     this.idleTimer.unref?.();
   }

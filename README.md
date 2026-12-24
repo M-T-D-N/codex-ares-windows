@@ -1,6 +1,8 @@
 # Codex Ares for Windows
 
-**Final source preview. Development has ended.** This version targets one Windows Desktop package. Future Codex updates may stop Ares from starting. Use the standard Codex launcher if you update Desktop. There are no planned compatibility or security updates.
+**0.1.0-preview.7 is a maintenance correction to the final source preview.** It protects long turns while Main runs tools and honors manual effort when Luna is unavailable. Install it in a separate directory and rebuild. The [live Desktop results](docs/validation.md) apply to preview.6. The correction has local tests with a simulated provider. Development remains closed.
+
+This version targets one Windows Desktop package. Future Codex updates may stop Ares from starting. Use the standard Codex launcher if you update Desktop. There are no planned compatibility or security updates.
 
 Ares adds adaptive reasoning effort to four choices in Codex Desktop on Windows. Select **Astra 6.3-Ares**, **Astra 6.2-Ares**, **Sol 6.2-Ares** or **Terra 6.1-Ares** when your provider offers the corresponding base model and the Luna High evaluator. Each choice keeps the selected Main model. Before an eligible generation, Luna can recommend a supported effort. An accepted manual effort change takes precedence over a late recommendation.
 

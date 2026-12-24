@@ -589,3 +589,75 @@ test('native bridge cancellation reason crosses continuous service and app-serve
   assert.equal(events.find(e=>e.type==='evaluator_thread_usage').status,'cancelled');
   assert.equal(children[0].frames.filter(f=>f.method==='turn/interrupt').length,1);
 });
+test('last owner releases an evaluated child exactly once after idle', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const {app, children} = adapter((child, request) => {
+    if(request.method==='thread/start')
+      child.reply(request,{thread:{id:'held'},model:'gpt-6-luna',modelProvider:'openai',modelContextWindow:258400});
+    else if(request.method==='turn/start') finish(child,request);
+    else if(request.method==='thread/unsubscribe') child.reply(request,{status:'unsubscribed'});
+  });
+  t.after(()=>app.close());
+  await app.start();
+  const a=app.retainTurn(), b=app.retainTurn();
+  await app.evaluate(evaluationRequest('synthetic'));
+  a();a();
+  t.mock.timers.tick(app.idleMs+1);
+  assert.equal(children[0].exitCode,null);
+  b();b();
+  t.mock.timers.tick(app.idleMs-1);
+  assert.equal(children[0].exitCode,null);
+  t.mock.timers.tick(1);
+  await tick();
+  assert.equal(children[0].exitCode,0);
+  assert.equal(app.child,null);
+});
+
+test('a dead child cannot keep or release a replacement turn', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const {app, children}=adapter(()=>{});
+  t.after(()=>app.close());
+  await app.start();
+  const old=app.retainTurn();
+  children[0].die();
+  assert.throws(()=>app.retainTurn(), /not ready/);
+  await app.start();
+  const release=app.retainTurn();
+  old();
+  t.mock.timers.tick(app.idleMs+1);
+  assert.equal(children[1].exitCode,null);
+  release();
+  t.mock.timers.tick(app.idleMs+1);
+  await tick();
+  assert.equal(children[1].exitCode,0);
+});
+
+test('late frames for reused IDs cannot complete or duplicate a replacement evaluation', async t => {
+  const starts=[];
+  const {app,children}=adapter((child,frame)=>{
+    if(frame.method==='thread/start')
+      child.reply(frame,{thread:{id:'reused'},model:'gpt-6-luna'});
+    else if(frame.method==='turn/start')starts.push(frame);
+    else if(frame.method==='thread/unsubscribe')child.reply(frame,{status:'unsubscribed'});
+  });
+  t.after(()=>app.close());
+  const first=app.evaluate({input:'first'});
+  await until(()=>starts.length===1);
+  const old=app.child;
+  children[0].die();
+  await assert.rejects(first,/(exited|unavailable|process)/i);
+  const second=app.evaluate({input:'second'});
+  await until(()=>starts.length===2);
+  assert.notEqual(old.epoch,app.child.epoch);
+  const params={threadId:'reused',turnId:'turn-reused'};
+  app.onFrame(old,{method:'item/completed',params:{...params,
+    item:{type:'agentMessage',id:'msg-reused',text:judgment('high')}}});
+  app.onFrame(old,{method:'turn/completed',params:{...params,
+    turn:{id:params.turnId,status:'completed',items:[]}}});
+  await tick();
+  assert.equal(app.active.size,1);
+  finish(children[1],starts[1],'medium');
+  assert.equal((await second).text,judgment('medium'));
+  assert.equal(starts.length,2);
+  assert.equal(app.active.size,0);
+});
