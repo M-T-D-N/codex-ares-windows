@@ -21,7 +21,7 @@
     "nodeMinimum": "22",
     "nodeDependency": "gpt-tokenizer@4.0.0",
     "nodeLockFile": "package-lock.json",
-    "nodeLockSha256": "2c3be9a4feb3ea71267a9ef3856c25870d60891aff81a718f5469eba792dc3a0",
+    "nodeLockSha256": "56f76f37e645f477e3483e3cc2b15cebc154069d0e68f88cf421174d1a6427a6",
     "externalNativeDependency": {
       "name": "rusty_v8",
       "version": "152.2.0",

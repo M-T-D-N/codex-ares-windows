@@ -1,40 +1,53 @@
-# Build, update and recover Ares on Windows
+# Build and recover v0.1.0-preview.8 on Windows
 
 ## Reconstruct the source
 
-The [source lock](../patches/codex/upstream.lock.json) pins the [Codex 0.180.0 source](https://github.com/openai/codex/tree/cc8ab2ea5654c15673ca3095fee461c88429a0c3), archive and Cargo checksums. Restoration applies the [Ares patch](../patches/codex/PATCH_MAP.md), restores 81 deployed SQL byte sequences, and checks file content and Git modes. Choose an empty destination. Use the following commands only for a separate source check with an existing archive.
+Verify the source ZIP before extraction. Compare `Get-FileHash -Algorithm SHA256 .\codex-ares-windows-0.1.0-preview.8-source.zip` with the entry in `SHA256SUMS.txt` from a trusted release. Extract to a new short path. The ZIP contains source and a self-excluding publication manifest. It does not contain a toolchain, upstream archive, compiled bundle or a user profile.
 
-```powershell
-.\scripts\setup.ps1 -RestoreOnly -Archive .\build\codex-base.tar.gz -SourceDir .\build\source
-node scripts/verify-native-source.mjs .\build\source
-```
+The [source lock](../patches/codex/upstream.lock.json) pins [Codex 0.180.0](https://github.com/openai/codex/tree/cc8ab2ea5654c15673ca3095fee461c88429a0c3), Cargo and npm inputs, rusty_v8 152.2.0 and its archive. Restoration applies the [patch](../patches/codex/PATCH_MAP.md), restores 81 deployed SQL byte sequences, and checks 11,367 regular files plus one materialized Git link and its mode. The 85 migration rows in the live database check count deployed databases separately.
 
 ## Build and check the installed Desktop
 
-Use Windows x64, Git, Node 22+ with npm, Visual Studio x64 C++ tools, and the locked Rust and Cargo 1.99.1 toolchain. The build uses the default Windows host, dev profile, two Cargo jobs and disabled incremental compilation. The V8 release is 152.2.0. The build wrapper verifies the source before and after compilation, then records hashes for the CLI and its four companions.
+Use Windows x64 with Desktop `26.1218.6710.0`, Git, Node.js 22+ and npm, x64 MSVC C++ tools, the Windows SDK, CMake and rustup or the locked Rust/Cargo 1.99.1 MSVC toolchain. Online setup needs access to the pinned sources, registries and V8 download. Use a fresh PowerShell session and an empty project-owned Cargo home. Keep the checkout short too.
 
-Keep both paths short. A deep Cargo cache can fail while Git checks out the V8 libc++ tests, even with a prebuilt V8 library. Use a short project-owned CARGO_HOME and the exact Rust 1.99.1 toolchain in the shell. If the compiler differs, setup needs rustup and installs the pinned compiler in the checkout. Online setup contacts the upstream sources and package registries. The offline flag on build-native only controls native dependencies.
+Budget **32 GiB free**. The measured run used 25.77 GiB allocated and 29.05 GiB logical across the six working directories. File allocation, retained failed attempts and concurrent work can increase this. The build used two jobs, the dev profile and no incremental compilation.
 
-For a new checkout use `npm run setup`. It creates project-local tool and dependency caches as needed. For a retry with an already verified source tree and existing offline Cargo and V8 inputs, use the following sequence from the project directory in an x64 developer shell.
+Use an absolute `CARGO_HOME` of **11 characters or fewer**, including drive and separators. The first V8 libc++ failure involved a 206-character suffix. The longest locked checkout suffix takes 248 characters, leaving `260 - 1 - 248 = 11` for the prefix. The guard rejects longer paths on Windows unless `LongPathsEnabled=1`. Even then Git libraries may fail. A short, dedicated drive mapping can help. Keep the mapping available for the whole build.
+
+Run each step from the extracted folder. Stop at the first error.
 
 ```powershell
-.\scripts\build-native.ps1 -SourceDir .\build\source -TargetDir .\build\target -Offline -IncludeCompanions -SkipBundle
-node scripts/bundle.mjs --target .\build\target
-.\scripts\verify-desktop-protocol.ps1 -SourceDir .\build\source
-.\scripts\doctor.ps1
+$env:CARGO_HOME = Read-Host "Short absolute path for a new Ares Cargo cache"
+$env:RUSTUP_HOME = Join-Path $PWD 'build/rustup'
+$env:CARGO_TARGET_DIR = Join-Path $PWD 'build/target'
+$env:npm_config_cache = Join-Path $PWD 'build/npm'
+$env:CARGO_INCREMENTAL = "0"
+$env:CARGO_BUILD_JOBS = "2"
+.\scripts\setup.ps1
+.\scripts\doctor.ps1 --require-bundle
 .\scripts\start.ps1 -PreflightOnly
 ```
 
-Use a separate checkout for a successor so the accepted bundle and its proof remain available. Doctor can also inspect source alone. For a runnable installation, check that the bundle exists, its five hashes match and a fresh Desktop protocol proof passes. The contract comparison accepts the specific Ares effort notification and checks the rest of both stable and experimental exports against the pinned Desktop. [Compatibility](compatibility.md)
+Setup checks the locked compiler before installing one and restores npm dependencies. The full build verifies the source again, bundles the CLI and four companions, then checks both Desktop protocol profiles. Inspect `ares-native-build.json` in the target directory.
+
+| Last stage | What it establishes |
+| --- | --- |
+| `SOURCE_VERIFIED_ONLY` | `setup.ps1 -RestoreOnly` restored the source. |
+| `NATIVE_BUILT_ONLY` | Native compilation finished without a verified bundle. |
+| `BUNDLE_VERIFIED_DESKTOP_NOT_RUN` | `setup.ps1 -BuildOnly` skipped Desktop verification. |
+| `DESKTOP_CONTRACT_VERIFIED` | The installed Desktop contract passed. |
+
+Require the last state, `postBuild=bundled_contract_verified`, `cargoIncremental=0` and `sourceVerifiedAfterBuild=true`. Doctor must report `bundle=verified` and `codex-cli 0.180.0`. Without `--require-bundle`, `not_built` is a valid source-only result. Preflight must report `preflight_only` and `desktopStarted=false`. None of these checks calls a model.
+
+For a source check only, set the short Cargo home first and use `.\scripts\setup.ps1 -RestoreOnly -Archive .\build\codex-base.tar.gz` with a verified archive and empty source destination. For an offline native retry with prepared source, the exact compiler, npm dependencies and populated Cargo and V8 caches, use `.\scripts\build-native.ps1 -SourceDir .\build\source -TargetDir .\build\target -Offline -IncludeCompanions`. Repeat doctor and preflight. The offline build flag alone cannot supply missing inputs.
 
 ## Run source tests
 
-Install the locked Node dependency with `npm ci --ignore-scripts --no-audit --no-fund`, then run `npm test`. The Windows process tests require Windows PowerShell, PowerShell 7 and Python. CI sets `ARES_TEST_PYTHON` to the Python executable and `ARES_TEST_TEMP`, `TEMP`, `TMP`, and `TMPDIR` to a writable test directory. These fixtures use synthetic inputs.
+Use Windows PowerShell 5.1, PowerShell 7 and Python. Set `ARES_TEST_PYTHON` to the Python executable. Point `ARES_TEST_TEMP`, `TEMP`, `TMP` and `TMPDIR` at a writable test folder. Run `npm ci --ignore-scripts --no-audit --no-fund` and `npm test`. These are local regressions. The [Windows build workflow](../.github/workflows/build-windows.yml) defaults to 32 GiB workspace free space, 8 GiB visible RAM, two jobs and a 300-minute timeout. Its `BUILD_ONLY_PASS` marker covers the five-file bundle. A runner with a deep Cargo home may still need a shorter path. No hosted run is claimed.
 
 ## Update, recovery and removal
 
-If this PC serves remote Local Work commands, keep the standard Desktop launcher in use and defer the switch. [Windows compatibility](compatibility.md) describes the executor failure and the conditions for retesting.
-
-Prepare a new version in its own folder. Keep the working version, its local bundle and any private recovery point until the new version passes preflight and a real Desktop turn. Before switching, finish other work and use Desktop's normal Quit action. Run the chosen checkout's `scripts/start.ps1`, then `scripts/status.ps1` to identify the live backend.
-
-If startup fails, keep the error and receipt. After confirming the new instance has exited, use the previously verified launcher if it supports the installed Desktop, or open the standard Codex application. An older checkout can support a different Desktop version. To remove Ares, quit its running instance, restore any shortcut you configured, and remove only its checkout and local build caches once you have retained the needed diagnostics. Keep Codex home, accounts, conversation databases and recovery points separate.
+1. Keep the previous checkout, personal data and independent backups until the new installation works. The public package omits private restart and database recovery helpers. A source ZIP alone cannot restore conversations.
+2. After preflight, finish other work and quit Desktop normally. Start once with `.\scripts\start.ps1`. Use `.\scripts\status.ps1` to check `modelBackend.identity=ares-candidate`. Expect `localExecutor.identity=installed-stock` when running. See [compatibility](compatibility.md) before using Local Work.
+3. If startup is uncertain, preserve the diagnostics and inspect status before retrying. To return to standard Codex, quit normally and open the installed application from a clean environment without Ares overrides. Confirm your conversations are accessible.
+4. Restore any custom shortcut. Remove only dedicated Ares checkouts, bundles and caches after all consumers exit. Keep the Codex home, credentials, databases, conversations, backups and shared runtimes. To reconstruct Ares, start with a new directory and repeat all checks.

@@ -1,13 +1,23 @@
 # Windows Desktop compatibility
 
-The package version guard targets Desktop 26.1218.6710.0 x64. The native CLI and all four companions use Codex 0.180.0 and the [same build lock](../patches/codex/upstream.lock.json). An adjacent Desktop or system executable requires separate qualification.
+**v0.1.0-preview.8** is an independent source reference for Windows x64 Desktop `26.1218.6710.0`. The patched native base is Codex `0.180.0`. The installed reference CLI identified itself as `0.180.0-alpha.5.1`. The versions serve different roles. Treat any other Desktop package or binary as unqualified. Keep the standard launcher if Local Work is essential.
 
-The pinned Desktop reference exports 335 stable schemas and 501 experimental schemas. The Ares protocol comparison permits one additional notification, `turn/reasoningEffort/updated`, with its reviewed document and the corresponding entries in the existing aggregates. Every other schema must match. Each build must export both contracts from its own executable and check them against the installed Desktop before startup.
+## Desktop contract
 
-A current backend observation requires the same-session Desktop → NodeService → candidate app-server relationship, the expected executable hash and matching run identities. The historical direct-child shape is diagnostic on this version. A catalog entry establishes availability at lookup time. Selection rechecks the current provider and evaluator. [Validation](validation.md) records live observations separately from synthetic contracts.
+The [source lock](../patches/codex/upstream.lock.json) and [reference exports](../patches/codex/desktop-26.1218.6710.0.protocol.json) bind the source and protocol. Each local build must pass a fresh comparison against the installed CLI. The stock profiles contain 335 stable and 501 experimental schemas. Each comparison admits one new notification (`turn/reasoningEffort/updated`) and three related aggregate changes. Any other difference blocks qualification.
+
+The launcher verifies the registered package, paths and hashes. The expected model chain is Desktop → NodeService → Ares `codex.exe app-server` in the same session. A direct-child model backend is diagnostic only. The startup check rejects a replacement chain, ambiguous executors, and mismatched identities. If Local Work was initially absent, a newly observed official executor must pass path and hash checks and retain its process identity through one extra observation. A subsequent PID, creation time or session change fails the check. An absent executor gives no evidence about remote commands.
 
 ## Local Work on the same PC
 
-The Ares launcher passes its CLI path to the entire Desktop process. On Desktop 26.1120.6357.0, this also affected registered Core selection and the executable used for Local Work. In an earlier Ares run, the model app-server and the remote executor both ran the Ares CLI. Local Work connected, but its PowerShell command failed before the shell started. The preview.7 correction retains that launcher setting. This preview targets only 26.1218.6710.0. Local Work was not qualified on that version. A local shell or a successful Ares preflight does not test this remote path.
+Ares sets `CODEX_CLI_PATH` for the model backend and overwrites `CODEX_TPP_LOCAL_EXECUTOR_CLI_PATH` with the verified installed `codex.exe` for Desktop's direct `exec-server` child. A missing or changed stock CLI blocks launch. Neither override is forwarded to Luna.
 
-Keep the standard Desktop launcher for PCs that depend on Local Work. Qualifying this combination requires a supported way for Desktop to select the Ares app-server separately, followed by a real GUI model and effort selection, a reply in that turn, and a successful remote PowerShell command on the same launch.
+On 6710 a nonempty CLI override suppresses Registered Core initialization. Desktop clears `CODEX_WINDOWS_REGISTERED_CORE` and `CODEX_WINDOWS_SANDBOX_PACKAGE_FAMILY`. The stock executor path cannot restore that state. Status reports `registeredCoreSuppressedByCliOverride=true`. If a registered installation owns the sandbox accounts, the legacy provisioning path can refuse reprovisioning. See [openai/codex#60582](https://github.com/openai/codex/issues/60582).
+
+An earlier Desktop 26.1120.6357.0 launch used the Ares executable for both roles and failed before remote PowerShell started. On 6710 the two executable identities were correct. A local Ares shell worked. Dot returned remote PowerShell output, including version 7.7.0, with a partly unreadable path. Neither the returned shell IDs nor the Desktop logs tied that command to the observed executor. No ownership error was seen in that trial. Reprovisioning and end-to-end remote execution remain unqualified.
+
+## Model and recovery boundaries
+
+A catalog entry depends on provider access. Standard model selections bypass Luna. Follow-up requests worked on all four aliases. First turns delivered by `codex_app::create_thread` fell back to native High. Stop, `/compact` and mid-turn manual changes were not retested on this build. See [measured results](validation.md).
+
+The public launcher does not ship the operator's separate launch mutex, offline database capture, WAL recovery or restart orchestration. Avoid concurrent starts. Preserve existing recovery points. See [return to standard Codex](build.md#update-recovery-and-removal).

@@ -1,5 +1,12 @@
 # Changes
 
+## v0.1.0-preview.8 / Codex 0.180.0
+
+- Final independent reference for Windows x64 Desktop 26.1218.6710.0. Development ended with preview.6. Preview.7 corrected runtime behavior. Future versions are unsupported.
+- Bind the installed Local Work CLI separately. Verify model and executor identities and recheck a late stock executor once. Registered Core suppression remains ([compatibility](docs/compatibility.md)).
+- Distinguish source, build, bundle and Desktop checks. Add required-bundle doctor, a short Cargo path guard and a 32 GiB build budget. The native patch is unchanged.
+- Record four live follow-up model results and a high → medium switch after a 66.6-second call. Document first-turn fallback, uncertain remote attribution and untested manual changes, Stop and compaction. See [validation](docs/validation.md).
+
 ## 0.1.0-preview.7 / Codex 0.180.0
 
 - Keep the evaluator alive from the first ready capability query, even if native fallback skips every checkpoint. Release the hold when the authenticated socket closes. Idle retirement resumes after the last connection and evaluation finish.

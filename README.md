@@ -1,35 +1,46 @@
-# Codex Ares for Windows
-
-**0.1.0-preview.7 is a maintenance correction to the final source preview.** It protects long turns while Main runs tools and honors manual effort when Luna is unavailable. Install it in a separate directory and rebuild. The [live Desktop results](docs/validation.md) apply to preview.6. The correction has local tests with a simulated provider. Development remains closed.
-
-This version targets one Windows Desktop package. Future Codex updates may stop Ares from starting. Use the standard Codex launcher if you update Desktop. There are no planned compatibility or security updates.
-
-Ares adds adaptive reasoning effort to four choices in Codex Desktop on Windows. Select **Astra 6.3-Ares**, **Astra 6.2-Ares**, **Sol 6.2-Ares** or **Terra 6.1-Ares** when your provider offers the corresponding base model and the Luna High evaluator. Each choice keeps the selected Main model. Before an eligible generation, Luna can recommend a supported effort. An accepted manual effort change takes precedence over a late recommendation.
+# Codex Ares for Windows · v0.1.0-preview.8
 
 [English](README.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
-**If you use Local Work to run PowerShell on this PC, keep using the standard Desktop launcher.** An earlier Ares launch on Desktop 26.1120.6357.0 also selected the Ares CLI for Local Work, and a remote command failed before PowerShell started. The preflight below checks the model backend. See [Windows compatibility](docs/compatibility.md) before switching.
+**Final independent source reference with limited compatibility. No executables are included.**
 
-## Install and start
+Windows x64 · Codex Desktop `26.1218.6710.0` · Codex `0.180.0`
 
-This source preview targets **Codex Desktop 26.1218.6710.0 x64** and native **0.180.0**. Use Windows x64, Git, Node 22 or later with npm, and the x64 Visual Studio C++ tools. The build uses pinned Rust and Cargo 1.99.1. Use a short checkout and Cargo cache path as described in the [build guide](docs/build.md). From the extracted project directory, run these commands in PowerShell.
+Ares keeps your selected Main model and lets Luna High recommend reasoning effort before each eligible generation in the same turn. If your provider offers the base model and Luna, choose an alias in the conversation’s model picker and select a starting effort.
+
+- **Astra 6.3-Ares**
+- **Astra 6.2-Ares**
+- **Sol 6.2-Ares**
+- **Terra 6.1-Ares**
+
+Ordinary models bypass the Ares evaluator. Two standard `gpt-6.3-astra` replies produced zero Ares events. Luna can send task context to the provider and incur extra usage. Quality gains and token savings have not been established.
+
+**Live results on 6710.** All four aliases returned replies with Luna High on follow-up turns. Astra 6.2 changed from `high → medium` across a 66.6-second Windows tool call. On Astra 6.3 the first generation changed from a `medium` checkpoint to `xhigh` and the next stayed at `xhigh`. The final launcher correction was checked against the running session without another restart.
+
+**Known limits.** The first `codex_app::create_thread` turn fell back to native High on all four aliases (`required_evidence_missing`). This observation concerns app-delivered tasks. Stop, `/compact` and manual changes during a turn were not requalified on 6710. An initial `xhigh` choice was revised to `medium`.
+
+**Local Work.** Ares sets `CODEX_TPP_LOCAL_EXECUTOR_CLI_PATH` to the verified official CLI. The backend override `CODEX_CLI_PATH` still suppresses Registered Core ([openai/codex#60582](https://github.com/openai/codex/issues/60582)). Remote PowerShell returned output, but we could not tie the command to that executor. Use standard Codex if you depend on Local Work.
+
+The ZIP can rebuild the reference with external dependencies and a matching Desktop installation. It contains no private restart helpers, database backups or account data.
+
+## Build and run
+
+Use a fresh short directory, 32 GiB of free disk, Git, Node.js 22+ with npm, Visual Studio x64 C++ tools and rustup for Rust/Cargo 1.99.1. Use a dedicated absolute `CARGO_HOME` of 11 characters or fewer for V8. Run in a new PowerShell session from the extracted folder. Stop on any failure.
 
 ```powershell
-npm run setup
-.\scripts\doctor.ps1
+$env:CARGO_HOME = Read-Host "Short absolute path for a new Ares Cargo cache"
+$env:CARGO_INCREMENTAL = "0"
+.\scripts\setup.ps1
+.\scripts\doctor.ps1 --require-bundle
 .\scripts\start.ps1 -PreflightOnly
 ```
 
-Setup restores and checks the source, builds the CLI and four companion executables, creates the local bundle and verifies its protocol against the installed Desktop. After those checks pass, finish other Codex work and quit Desktop normally. Start Ares with `.\scripts\start.ps1`. Use `.\scripts\status.ps1` to check which backend the open Desktop actually uses. See the [build, update and recovery guide](docs/build.md) for offline inputs and removal.
+Require `DESKTOP_CONTRACT_VERIFIED`, a verified bundle and successful preflight. Finish active work and quit Desktop normally. Run `.\scripts\start.ps1`, then `.\scripts\status.ps1` to check the live backend.
 
-## Select Ares in a conversation
+## Restore, return to Codex or remove
 
-Open the model picker in the conversation you want to use. Choose a name ending in `-Ares`, such as **Astra 6.3-Ares**, then select a starting effort such as **Medium**. The ordinary Astra 6.3 entry runs without Luna. If the alias is missing, check the backend with `.\scripts\status.ps1` and review [compatibility](docs/compatibility.md) before sending a test message.
+Rebuild in a separate folder from the verified ZIP. Keep recovery points until the new installation works. To revert, quit normally and launch standard Codex without Ares overrides. Check your conversations, restore any custom shortcut and remove only Ares-owned folders and caches. Keep Codex home, authentication, databases and shared tools.
 
-## What the checks cover
+Development ended with preview.6. Preview.7 corrected runtime behavior. Preview.8 records the final compatibility work. No future version support or security updates are planned. Most downstream work was produced with OpenAI Codex.
 
-The [source lock](patches/codex/upstream.lock.json) identifies the upstream commit, patch, dependency locks and restored tree. The Windows restore verifies 11,367 regular files and separately checks one materialized link and its Git mode. It preserves the exact deployed bytes of 81 SQL migrations. [Validation](docs/validation.md) identifies which source, binary, Desktop and service paths were exercised.
-
-Main and Luna use your configured provider. Luna evaluation may send task context and consume additional tokens. A completed response or an effort notification does not measure provider-internal reasoning, answer quality or savings. The source distribution excludes built executables, account data, conversations, logs and recovery copies. [Privacy](docs/privacy.md) · [Compatibility](docs/compatibility.md) · [Changes](CHANGELOG.md) · [License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
-
-Most downstream work was produced with OpenAI Codex. This is an independent project.
+[Build](docs/build.md) · [Compatibility](docs/compatibility.md) · [Validation](docs/validation.md) · [Privacy](docs/privacy.md) · [License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)

@@ -1,6 +1,50 @@
 # Windows 0.180.0 validation
 
-## Preview.7 correction on Windows
+# Windows 0.180.0 validation
+
+## v0.1.0-preview.8 reference scope
+
+**Limited compatibility on Windows x64 Desktop 26.1218.6710.0.** These observations distinguish the source revision used for compilation, the launcher used in the live session and the subsequent launcher fix. The release contains source only. No hosted build, fresh launch of this final ZIP or future Desktop support is claimed.
+
+### Build and regression evidence
+
+- Gate 2. `ab47d086` separated the executable roles and introduced required-bundle checks (370 tests). `478663954b66d65e1391073de4f3806778a0ab17` recognized Desktop feature flags and tightened identity checks (379 tests, zero failures or skips). Required-bundle doctor rejected a missing bundle.
+- Gate 3. An archive of `47866395` verified 116 of 116 manifest entries. The first attempt failed on a long V8 path after 137.53 seconds. The successful isolated setup used a short Cargo home and took 1,512.23 seconds, including 1,449.37 seconds of native compilation. The previous target inventory was unchanged. Logical size was 29.05 GiB and allocated space was 25.77 GiB across the working directories. Incremental data was zero bytes. Doctor verified five executables and preflight did not start Desktop. The extracted source passed 379 tests with no failures or skips.
+- Gate 4. `d4fc91262e3531a67f4c92bc34931da2eab67a31` added the path guard and 32 GiB budget. The live candidate paired these scripts with the Gate 3 binaries. Two preparation runs each reported a test failure before a clean 383-test run. The final startup recheck fix `1b95e9b26bbb88e3ed3d00e27929e281be34f388` passed 383 npm tests, zero failures and zero skips. The native patch stayed unchanged.
+- Windows PowerShell 5.1 and PowerShell 7 each passed 172 startup, 154 discovery and 18 serialization checks. Separate operator fixtures passed 97 installed restart, 158 external restart and 17 wrapper checks per shell. The 1,232 checks include private fixtures outside this ZIP. Some public checks also run under npm. Do not add these totals as independent trials.
+
+| Gate 3 executable | Bytes | SHA-256 of the measured build |
+| --- | ---: | --- |
+| `codex.exe` | 418061824 | `ff6c1c98ba4e4e813f86acbefe1d7ec834296334b23bb7530534303369091128` |
+| `codex-code-mode-host.exe` | 93905408 | `cc4895dae23bb449d865909dc5c8d50050c2e78021ab0456a95fa3acda2840e8` |
+| `codex-command-runner.exe` | 8621056 | `4b22634b5fd4ffd85991e675c0011f9371fd6cf59e5c257ee274ff9b3ad16193` |
+| `codex-windows-sandbox-setup.exe` | 22920192 | `a52988c9aeac41d0077d84295f517db3a02b97c73d0f1d76c2f72e051de01e02` |
+| `codex-windows-sandbox-service.exe` | 108736512 | `a9657703c0dea7bf920bd93dcf4dc1d15f8f41e7facf8e0fda0d564a4706204f` |
+
+The dev hashes describe one build. Rebuilds may differ. The installed CLI SHA-256 was `354298e06c4272b6e5413bfd0554bc8f35e7862bc0dabe432909948964751beb`. Both profiles passed (335 stable, 501 experimental, one additional notification and three aggregate updates per profile, zero other differences). Local protocol proof SHA-256: `0a28d5bd528b0d545e3f6c2d4cae75bf5da1a384b45a52a588340f625ce98f97`. See the [build procedure](build.md).
+
+### Live session on 6710
+
+Five test conversations used the Desktop app tools and the configured provider. Route, Luna and native events were correlated with conversation records, including actual response completion. Of 16 Ares generations, 11 completed a Luna High evaluation and 5 used native fallback. Two additional standard `gpt-6.3-astra` replies had zero matching Ares events. The table samples one completed follow-up per alias. Counts include input and output tokens.
+
+| Main alias | Luna High tokens | Main tokens | Applied effort |
+| --- | ---: | ---: | --- |
+| Astra 6.3-Ares | 19,728 | 31,298 | medium |
+| Astra 6.2-Ares | 19,315 | 32,852 | medium |
+| Sol 6.2-Ares | 19,293 | 30,671 | medium |
+| Terra 6.1-Ares | 19,381 | 29,599 | medium |
+
+- Astra 6.2 ran a 65-second wait and a calculation in a Windows tool call lasting 66.6 seconds. Step 1 used high (19,986 Luna / 33,829 Main tokens). Step 2 used medium (20,431 / 33,872). Both updates and both responses were recorded in one turn.
+- Astra 6.3 changed a medium checkpoint to xhigh before the first generation. Both generations used xhigh across a 66.5-second call. Another 66.6-second run stayed at medium and returned a local working directory, PowerShell 7.7.0 and a completion marker.
+- First turns delivered through `codex_app::create_thread` produced `required_evidence_missing` on every alias, including two generations in one turn. Native High supplied the fallback. The task-evidence filter recognizes `send_message_to_thread` with matching host metadata and does not admit `create_thread` by name. Follow-ups succeeded. Direct GUI first-message behavior was not established by these tests.
+- Initial xhigh was revised to medium in one request. No mid-turn manual override was exercised. Ordinary marker recall succeeded. Stop, zero requests after Stop and recovery after actual `/compact` were not retested on 6710. No quality, cost or provider-internal reasoning conclusions follow.
+- The first launch check exited with an unknown identity result. The official executor appeared after the model chain was recorded. The exact pair of observations was not logged. Nine synthetic transition cases cover late startup and rejection of changed identities. The corrected function verified the running session using its receipts without a fresh restart.
+- The installed Local Work executor connected. Dot returned remote PowerShell output without a recorded ownership error. The remote process could not be attributed to that executor. [Registered Core limitations](compatibility.md#local-work-on-the-same-pc) remain.
+- Read-only checks passed for seven operational databases, all 85 migration entries and the separate turn metadata database. This did not test disaster recovery or accept a rollback snapshot.
+
+The following sections preserve earlier results. Their binaries, launchers and trial scopes belong to their respective revisions.
+
+## Historical preview.7 correction on Windows
 
 The [source lock](../patches/codex/upstream.lock.json) binds this patch to the [6710 comparison](../patches/codex/desktop-26.1218.6710.0.protocol.json). Only Windows x64 Desktop 26.1218.6710.0 and its bundled CLI 0.180.0-alpha.5.1 qualify. The earlier 5643 reference remains historical. A new local comparison is required for each build. Restoration matched 11,367 regular files plus one Git link represented by its index mode and target text. The offline dev build produced the CLI and four companions with Rust and Cargo 1.99.1. The local CLI SHA-256 was `cc3ffbfe0117e962d6b648376bdb1297c7468be50b6fd1998fb25c73cf197c1e`. The public build reused the target. Doctor verified the bundle. Both schema profiles passed against Desktop 26.1218.6710.0. Its 335 stable and 501 experimental exports matched the earlier Desktop inventories byte for byte. Ares adds the effort notification and updates three aggregate documents in each profile. Isolated mock turns and cross-version resumes used disposable profiles. The previous launcher and the first correction pinned to 5643 rejected 6710 as expected. Windows PowerShell preflight checked 1,565 files without starting Desktop.
 

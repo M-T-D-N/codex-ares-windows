@@ -1,33 +1,46 @@
-# Windows용 Codex Ares
-
-**0.1.0-preview.7은 마지막 소스 프리뷰의 오류 정정판입니다.** Main이 긴 작업을 수행하는 동안 Luna 연결을 유지하고 Luna가 응답하지 않아도 사용자가 직접 정한 강도를 우선합니다. 별도 폴더에서 새로 빌드하세요. [실제 Desktop과 모델 검증 기록](docs/validation.md)은 preview.6 기준입니다. 정정판은 로컬 모의 공급자로 검증했습니다. 개발 종료 방침은 유지합니다.
-
-아래 Windows Desktop 버전에서만 사용하세요. 이후 Codex 업데이트로 Ares가 시작되지 않을 수 있습니다. 이 경우 Codex 기본 아이콘으로 실행하세요. 추가 호환성 및 보안 업데이트 계획은 없습니다.
-
-Ares는 Codex Desktop에서 선택한 메인 모델을 유지하면서 생성 단계별 추론 강도를 조정합니다. 현재 공급자가 해당 기본 모델과 Luna High를 제공하면 **Astra 6.3-Ares**, **Astra 6.2-Ares**, **Sol 6.2-Ares**, **Terra 6.1-Ares**를 선택할 수 있습니다. Luna가 권고를 보내기 전에 사용자가 강도를 바꿨다면 사용자의 설정을 우선합니다.
+# Codex Ares for Windows · v0.1.0-preview.8
 
 [English](README.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
-**Local Work로 이 PC에서 PowerShell을 실행한다면 기본 Desktop 아이콘으로 시작하세요.** 이전 Desktop 26.1120.6357.0에서는 Ares로 시작한 뒤 Local Work도 Ares CLI를 선택했고, 원격 명령은 PowerShell 시작 전에 실패했습니다. 아래 사전검사는 모델 백엔드를 확인합니다. 전환 전 [Windows 호환 범위](docs/compatibility.md)를 확인하세요.
+**제한된 호환 범위를 기록한 독립 프로젝트의 최종 소스 레퍼런스입니다. 실행 파일은 포함하지 않습니다.**
 
-## 설치와 실행
+Windows x64 · Codex Desktop `26.1218.6710.0` · Codex `0.180.0`
 
-대상은 **Windows x64, Codex Desktop 26.1218.6710.0, 네이티브 0.180.0**입니다. Git, Node 22 이상과 npm, Visual Studio x64 C++ 도구가 필요합니다. Rust와 Cargo는 1.99.1로 고정합니다. [빌드 안내](docs/build.md)에 따라 소스와 Cargo 캐시의 경로를 짧게 지정하세요. 소스 압축을 푼 프로젝트 폴더에서 PowerShell로 실행하세요.
+Ares는 선택한 메인 모델을 유지합니다. 같은 턴에서 응답을 생성할 때마다 조건이 맞으면 Luna High가 추론 강도를 권고합니다. 공급자가 기본 모델과 Luna를 제공하면 대화의 모델 선택기에서 아래 모델과 시작 강도를 선택하세요.
+
+- **Astra 6.3-Ares**
+- **Astra 6.2-Ares**
+- **Sol 6.2-Ares**
+- **Terra 6.1-Ares**
+
+일반 모델에는 평가기가 개입하지 않습니다. 순정 `gpt-6.3-astra` 응답 2건에서 Ares 이벤트는 0건이었습니다. Luna 평가 시 작업 맥락이 공급자에게 전송되고 추가 사용량이 발생할 수 있습니다. 품질 향상이나 토큰 절감은 입증하지 않았습니다.
+
+**6710 실측 결과** 후속 턴에서 4종 모두 Luna High 평가를 거쳐 응답했습니다. Astra 6.2는 66.6초 걸린 Windows 도구 실행 전후로 `high → medium`으로 바뀌었습니다. Astra 6.3은 첫 생성 시 `medium`에서 `xhigh`로 바뀌고 두 번째도 `xhigh`를 유지했습니다. 마지막 기동 수정은 재시작 없이 실행 중인 세션과 대조했습니다.
+
+**확인된 한계** `codex_app::create_thread`로 전달된 첫 턴은 4종 모두 `required_evidence_missing`으로 네이티브 High를 사용했습니다. 일반 GUI 첫 입력에 같은 결과를 적용할 수 없습니다. 6710에서 Stop, `/compact`, 턴 진행 중 수동 강도 변경은 재검증하지 못했습니다. 시작 시 지정한 `xhigh`가 `medium`으로 변경된 사례가 있습니다.
+
+**Local Work** `CODEX_TPP_LOCAL_EXECUTOR_CLI_PATH`로 검증한 공식 CLI를 지정해도 백엔드용 `CODEX_CLI_PATH`가 Registered Core 초기화를 억제합니다([openai/codex#60582](https://github.com/openai/codex/issues/60582)). 원격 PowerShell 출력은 확인했지만 해당 실행기가 처리했는지 확인하지 못했습니다. Local Work가 필수이면 기본 Codex를 사용하세요.
+
+ZIP으로 복원하려면 외부 의존성과 일치하는 Desktop 설치본이 필요합니다. 비공개 재시작 도우미, DB 백업과 계정 정보는 포함하지 않습니다.
+
+## 빌드와 실행
+
+짧은 새 경로, 여유 디스크 32 GiB, Git, npm을 포함한 Node.js 22 이상, Visual Studio x64 C++ 도구, Rust/Cargo 1.99.1용 rustup을 준비하세요. V8 경로 문제를 피하려면 `CARGO_HOME`에 11자 이하의 전용 절대 경로를 권장합니다. 압축을 푼 폴더에서 새 PowerShell로 실행하고 오류가 나면 중단하세요.
 
 ```powershell
-npm run setup
-.\scripts\doctor.ps1
+$env:CARGO_HOME = Read-Host "Short absolute path for a new Ares Cargo cache"
+$env:CARGO_INCREMENTAL = "0"
+.\scripts\setup.ps1
+.\scripts\doctor.ps1 --require-bundle
 .\scripts\start.ps1 -PreflightOnly
 ```
 
-설치 스크립트가 소스를 복원하고 CLI와 동반 실행 파일 4개를 빌드한 뒤 번들과 로컬 프로토콜 검증 결과를 생성합니다. 위 검사가 통과하면 다른 Codex 작업을 마치고 Desktop을 정상 종료하세요. `.\scripts\start.ps1`로 시작하고 `.\scripts\status.ps1`에서 현재 창에 연결된 백엔드를 확인할 수 있습니다. 오프라인 빌드, 업데이트, 복구와 제거 절차는 [빌드 안내](docs/build.md)에 있습니다.
+`DESKTOP_CONTRACT_VERIFIED`, 번들 검증과 사전 검사 성공을 확인하세요. 진행 중인 작업을 끝내고 Desktop을 정상 종료한 뒤 `.\scripts\start.ps1`로 실행하고 `.\scripts\status.ps1`로 백엔드를 확인하세요.
 
-## 대화에서 Ares 선택하기
+## 복원·기본 Codex 복귀·제거
 
-사용할 대화의 모델 목록에서 **Astra 6.3-Ares**처럼 이름 끝에 `-Ares`가 붙은 항목을 고르고 초기 추론 강도를 **Medium** 등으로 지정하세요. 일반 Astra 6.3을 선택하면 Luna가 동작하지 않습니다. Ares 항목이 없으면 시험 메시지를 보내기 전에 `.\scripts\status.ps1`로 연결된 백엔드를 확인하고 [호환 범위](docs/compatibility.md)를 확인하세요.
+검증한 ZIP을 별도 폴더에서 다시 빌드하고 정상 동작할 때까지 복구본을 보존하세요. 기본 환경으로 돌아가려면 정상 종료 후 Ares 환경 변수 없이 기본 Codex를 여세요. 대화를 확인하고 변경한 바로가기를 복원한 다음 Ares 전용 폴더와 캐시만 제거하세요. Codex 홈, 인증, DB와 공유 도구는 보존하세요.
 
-## 검증과 데이터
+preview.6에서 개발을 종료하고 preview.7에서 실행 오류를 정정했습니다. preview.8은 최종 호환 기록입니다. 이후 버전 지원과 보안 업데이트 계획은 없습니다. 파생 작업 대부분에 OpenAI Codex를 사용했습니다.
 
-Windows 소스 복원은 일반 파일 11,367개와 링크 1개의 내용·Git 모드를 대조하고, 배포된 SQL 마이그레이션 81개의 줄바꿈 바이트를 보존합니다. 실제 확인한 실행 파일, Desktop, 서비스와 각 시험 결과는 [검증 기록](docs/validation.md)에 구분했습니다.
-
-Main과 Luna는 사용자가 구성한 공급자를 이용합니다. Luna가 작업 맥락을 전송하고 토큰을 추가로 사용할 수 있습니다. 응답 완료나 강도 기록만으로 공급자 내부 연산량, 품질 또는 비용 절감을 판단할 수 없습니다. 공개물에는 소스만 배포하며 인증정보·대화·로그·DB·복구 사본은 제외합니다. [개인정보](docs/privacy.md) · [호환 범위](docs/compatibility.md) · [변경 내역](docs/changes.ko.md) · [라이선스](LICENSE) · [제3자 고지](THIRD_PARTY_NOTICES.md)
+[빌드](docs/build.md) · [호환성](docs/compatibility.md) · [검증 기록](docs/validation.md) · [개인정보](docs/privacy.md) · [라이선스](LICENSE) · [제3자 고지](THIRD_PARTY_NOTICES.md)
