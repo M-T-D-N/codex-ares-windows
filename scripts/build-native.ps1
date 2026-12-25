@@ -22,10 +22,12 @@ if(-not $TargetDir){$TargetDir=Join-Path $repoRoot 'build/target'}
 $TargetDir=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($TargetDir)
 $env:CARGO_TARGET_DIR=$TargetDir
 if(-not $env:CARGO_HOME){$env:CARGO_HOME=Join-Path $repoRoot 'build/cache/cargo'}
+. (Join-Path $PSScriptRoot 'cargo-home.ps1')
 if(-not $env:RUSTUP_HOME){$env:RUSTUP_HOME=Join-Path $repoRoot 'build/toolchains/rustup'}
 foreach($cache in @($env:CARGO_HOME,$env:RUSTUP_HOME)){
   if($cache -notmatch '^[a-zA-Z]:[\\/]'){throw 'Explicit build homes must be absolute local paths.'}
 }
+Assert-AresCargoHome
 $SourceDir=[IO.Path]::GetFullPath($SourceDir)
 $cargo=(Get-Command cargo -ErrorAction Stop).Source
 $rust=(Get-Command rustc -ErrorAction Stop).Source

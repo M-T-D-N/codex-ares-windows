@@ -64,7 +64,7 @@ for(const engine of ['powershell.exe','pwsh.exe']){
 
 test('Windows workflow uses the dispatch disk limit on the workspace and reports the largest drive',async()=>{
  const yaml=await readFile(join(root,'.github/workflows/build-windows.yml'),'utf8');
- assert.match(yaml,/min_free_disk_gb:[\s\S]*?type: number\s+required: true\s+default: 20/);
+ assert.match(yaml,/min_free_disk_gb:[\s\S]*?type: number\s+required: true\s+default: 32/);
  assert.match(yaml,/MIN_FREE_DISK_GB: \$\{\{ inputs\.min_free_disk_gb \}\}/);
  const step=yaml.match(/- name: Check workspace disk[^\n]*\n +run: \|\n((?: {10}[^\n]*\n)+)/);
  assert.ok(step);
@@ -72,16 +72,16 @@ test('Windows workflow uses the dispatch disk limit on the workspace and reports
  $ErrorActionPreference='Stop'
  function Get-PSDrive($PSProvider){
    if($PSProvider -ne 'FileSystem'){throw 'missing FileSystem provider'}
-   [pscustomobject]@{Name=$PWD.Drive.Name;Free=20GB}
+   [pscustomobject]@{Name=$PWD.Drive.Name;Free=32GB}
    [pscustomobject]@{Name='LargestFixture';Free=55GB}
  }
  function Get-CimInstance { [pscustomobject]@{TotalVisibleMemorySize=$ramKiB;FreePhysicalMemory=5000000} }
  function Get-Command($Name,$CommandType,$ErrorAction){[pscustomobject]@{Source=$Name;Version='fixture'}}
  $preflight={`+step[1]+`}
  $ramKiB=16MB
- $env:MIN_FREE_DISK_GB='20'
+ $env:MIN_FREE_DISK_GB='32'
  & $preflight
- foreach($limit in '21','0','-1','bad','1.5','19'){
+ foreach($limit in '33','0','-1','bad','1.5','19'){
    $env:MIN_FREE_DISK_GB=$limit
    if($limit -eq '19'){$ramKiB=4MB}
    $failed=$false
@@ -95,5 +95,37 @@ test('Windows workflow uses the dispatch disk limit on the workspace and reports
  const run=spawnSync('pwsh.exe',['-NoProfile','-NonInteractive','-Command',command],{encoding:'utf8',windowsHide:true,timeout:15000});
  assert.equal(run.status,0,run.stderr);
  assert.match(run.stdout,/Largest=LargestFixture freeBytes=59055800320/);
- assert.match(run.stdout,/Workspace=\w+ freeBytes=21474836480 minimumGiB=20/);
+ assert.match(run.stdout,/Workspace=\w+ freeBytes=34359738368 minimumGiB=32/);
 });
+
+for(const engine of ['powershell.exe','pwsh.exe']){
+ for(const entry of ['setup','build-native']){
+  test('V8 path budget before restore or build: '+entry+' ('+engine+')',()=>{
+   const command=String.raw`
+    $ErrorActionPreference='Stop'
+    function Get-ItemPropertyValue($LiteralPath,$Name){
+      if($Name -ne 'LongPathsEnabled' -or $LiteralPath -ne 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem'){return 0}
+      if($policy -eq 'missing'){throw 'missing'}
+      return $policy
+    }
+    Import-Module (Join-Path $PSHOME 'Modules/Microsoft.PowerShell.Utility/Microsoft.PowerShell.Utility.psd1') -ErrorAction Stop
+    function New-Item {throw 'past-guard'}
+    function Get-Command {throw 'past-guard'}
+    $env:RUSTUP_HOME='C:\rust'
+    foreach($policy in 0,1,2,'missing'){
+      foreach($len in 10,11,12,67){
+        $env:CARGO_HOME='C:\'+('a'*($len-3))
+        $expected=if($len -le 11 -or $policy -eq 1){'^past-guard$'}else{"^CARGO_HOME length $len exceeds 11 .*subst"}
+        try{ & $env:TEST_ENTRY -SourceDir $PWD.Path; throw 'accepted' }
+        catch{ if($_.Exception.Message -notmatch $expected){throw} }
+      }
+    }
+    '16 validated'
+   `;
+   const run=spawnSync(engine,['-NoProfile','-NonInteractive','-Command',command],
+     {env:{...process.env,TEST_ENTRY:join(root,'scripts',entry+'.ps1')},encoding:'utf8',windowsHide:true,timeout:15000});
+   assert.equal(run.status,0,run.stderr);
+   assert.match(run.stdout,/16 validated/);
+  });
+ }
+}

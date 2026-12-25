@@ -6,7 +6,7 @@ on:
         description: 'Minimum free workspace GiB. Set from measured clean-build peak plus headroom.'
         type: number
         required: true
-        default: 20
+        default: 32
 permissions:
   contents: read
 jobs:

@@ -13,10 +13,12 @@ if(-not $TargetDir){$TargetDir=Join-Path $repoRoot 'build/target'}
 $TargetDir=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($TargetDir)
 $env:CARGO_TARGET_DIR=$TargetDir
 if(-not $env:CARGO_HOME){$env:CARGO_HOME=Join-Path $repoRoot 'build/cache/cargo'}
+. (Join-Path $PSScriptRoot 'cargo-home.ps1')
 if(-not $env:RUSTUP_HOME){$env:RUSTUP_HOME=Join-Path $repoRoot 'build/toolchains/rustup'}
 foreach($cache in @($env:CARGO_HOME,$env:RUSTUP_HOME)){
   if($cache -notmatch '^[a-zA-Z]:[\\/]'){throw 'Explicit build homes must be absolute local paths.'}
 }
+Assert-AresCargoHome
 # Source restoration also creates child-process temporary files.
 $env:TEMP=Join-Path $repoRoot 'build/temp';$env:TMP=$env:TEMP;$env:TMPDIR=$env:TEMP
 New-Item -ItemType Directory -Path $env:TEMP -Force | Out-Null

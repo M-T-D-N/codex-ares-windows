@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "selfExcludedFromHashes": true,
-  "sourceFileCountIncludingManifest": 116,
+  "sourceFileCountIncludingManifest": 117,
   "pilotDocument": "docs/pilot-results.md",
   "pilotDataOrReplayHarnessIncluded": false,
   "nativeBase": "cc8ab2ea5654c15673ca3095fee461c88429a0c3",
@@ -9,8 +9,8 @@
   "nativeSourceContentSha256": "234786d00db3c1854bea32dbbc5ab339ed51742879bc7e0300fecdbc3fdad422",
   "runtimeDependencies": "Pinned gpt-tokenizer installed by setup; no dependency tree distributed",
   "binaryDistribution": false,
-  "qualification": "Gate 2 candidate based on preview.7 for Desktop 26.1218.6710.0. Local simulated regression only. A CLI override suppresses Registered Core. Live Desktop, Local Work, model trials and clean build are not attested by this snapshot.",
-  "sourceSnapshotSha256": "fba1966d1fdcc7a874f86444ed376c6e9dab87663145a4e48408affe8330614b",
+  "qualification": "Gate 4 preparation candidate based on preview.7 for Desktop 26.1218.6710.0. Local simulated regression only. A CLI override suppresses Registered Core. Live Desktop, Local Work, model trials and clean build are not attested by this snapshot.",
+  "sourceSnapshotSha256": "10ec4df37f9999a8bd1bf9491376f8fd9eff3577f17a387f77f37e311152c9ca",
   "sourceSnapshotMethod": "sha256(sorted POSIX path + NUL + file sha256 + LF), excludes publication manifest",
   "files": [
     {
@@ -26,7 +26,7 @@
     {
       "path": ".github/workflows/build-windows.yml",
       "bytes": 4508,
-      "sha256": "403d1a248347eeaa4cc8088a4cda6a75f17570321cb4aae9fd17ccb91c1d3765"
+      "sha256": "cc2572e269cb53731505f366b043a728637c41ea370981f2677a8199330ec4f5"
     },
     {
       "path": ".github/workflows/test.yml",
@@ -285,13 +285,18 @@
     },
     {
       "path": "scripts/build-native.ps1",
-      "bytes": 9053,
-      "sha256": "aa0b1f081966643d8adf4cdc2d7981e9b7983e91c57c885199258131185c9d57"
+      "bytes": 9119,
+      "sha256": "799c5a2e96acc6335a37742ffa4d52f65108e83b3e1e5b1b72f6b0e525465ae2"
     },
     {
       "path": "scripts/bundle.mjs",
       "bytes": 7697,
       "sha256": "9a5387e905d3b4aa53f5184dc75c397fb6beb7db9a6dcd33d03ecf4806818ca7"
+    },
+    {
+      "path": "scripts/cargo-home.ps1",
+      "bytes": 856,
+      "sha256": "0041c89e616212abf786e979201892d038c1416ac9942d50c1d71aaa58dcb35a"
     },
     {
       "path": "scripts/check-desktop-protocol.mjs",
@@ -325,8 +330,8 @@
     },
     {
       "path": "scripts/setup.ps1",
-      "bytes": 4856,
-      "sha256": "d4edf6ae15bce92b09f7ef115c657b70737a5bbad8a4e7edc8e420b5bf9649d3"
+      "bytes": 4922,
+      "sha256": "b2c66deb7bac87ec46937f8667ade7f4ffeed451ee5c0db5ec8e3815171cdaea"
     },
     {
       "path": "scripts/source-line-endings.mjs",
@@ -440,8 +445,8 @@
     },
     {
       "path": "tests/build-pipeline.ps1",
-      "bytes": 8235,
-      "sha256": "5cdb0c536842cdde51f3a28b6a97aa9705ba8b1a813104a5e89e0187bc9786ce"
+      "bytes": 8296,
+      "sha256": "0db73adc503f4c8558be09757a269286e6fbba93f1a4af2f2a5b5233037dd873"
     },
     {
       "path": "tests/desktop-startup.ps1",
@@ -485,8 +490,8 @@
     },
     {
       "path": "tests/unit/build-pipeline.test.mjs",
-      "bytes": 6930,
-      "sha256": "fe7632cfb8f1571f26cae2ed752827ab8811bae60a4ff405e5bab3bf347cf893"
+      "bytes": 8396,
+      "sha256": "82472cc7bfe456f5c0b240b97c8ea8322076efc90840444ce5717e77df676efa"
     },
     {
       "path": "tests/unit/capability.test.mjs",

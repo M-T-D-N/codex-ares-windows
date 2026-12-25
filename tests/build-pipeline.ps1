@@ -2,11 +2,12 @@ param([string]$Root,[string]$Public,[string]$Case)
 $ErrorActionPreference='Stop'
 Import-Module (Join-Path $PSHOME 'Modules/Microsoft.PowerShell.Utility/Microsoft.PowerShell.Utility.psd1') -ErrorAction Stop
 $global:fixturetrace=[Collections.Generic.List[string]]::new()
+function Get-ItemPropertyValue { return 1 }
 $global:fixturecase=$Case;$global:fixturecargoCalls=0;$global:fixturesourceCalls=0
 $global:fixturefixed=Get-Content -Raw -LiteralPath (Join-Path $Public 'patches/codex/upstream.lock.json')|ConvertFrom-Json
 function Add-Trace($value){$global:fixturetrace.Add($value)}
 foreach($name in @('scripts','patches/codex','source/codex-rs','target/debug')){New-Item -ItemType Directory -Path (Join-Path $Root $name) -Force|Out-Null}
-foreach($name in @('setup.ps1','build-native.ps1','verify-desktop-protocol.ps1','doctor.ps1')){Copy-Item -LiteralPath (Join-Path $Public ('scripts/'+$name)) -Destination (Join-Path $Root ('scripts/'+$name))}
+foreach($name in @('setup.ps1','build-native.ps1','cargo-home.ps1','verify-desktop-protocol.ps1','doctor.ps1')){Copy-Item -LiteralPath (Join-Path $Public ('scripts/'+$name)) -Destination (Join-Path $Root ('scripts/'+$name))}
 Copy-Item -LiteralPath (Join-Path $Public 'package-lock.json') -Destination $Root
 [IO.File]::WriteAllText((Join-Path $Root 'source/codex-rs/Cargo.lock'),'fixture lock')
 $global:fixturefixed.build.cargoLockSha256=(Get-FileHash (Join-Path $Root 'source/codex-rs/Cargo.lock')).Hash.ToLowerInvariant()
