@@ -56,8 +56,10 @@ for(let at=0;at+512<=tar.length;){
   mkdirSync(dirname(destination),{recursive:true});writeFileSync(destination,content,{flag:'wx'});seen.add(rel);
 }
 if(seen.size!==Object.keys(base).length)throw Error('Source archive is incomplete');
-const git=(args,input)=>execFileSync('git',['-c','safe.directory='+source,'-C',source,...args],{input,encoding:'utf8',maxBuffer:32*1024*1024,windowsHide:true});
-git(['init','-q']);for(const [k,v]of [['core.autocrlf','false'],['core.filemode','false'],['core.longpaths','true']])git(['config',k,v]);
+// Keep materialized link text consistent during restore (including inherited Git overrides)
+// and persist the same policy in the newly created source repository.
+const git=(args,input)=>execFileSync('git',['-c','safe.directory='+source,'-c','core.symlinks=false','-C',source,...args],{input,encoding:'utf8',maxBuffer:32*1024*1024,windowsHide:true});
+git(['init','-q']);for(const [k,v]of [['core.autocrlf','false'],['core.filemode','false'],['core.symlinks','false'],['core.longpaths','true']])git(['config',k,v]);
 writeFileSync(join(source,'.git/info/attributes'),'* -text -filter\n');
 const files=Object.keys(base);for(let i=0;i<files.length;i+=100)git(['add','-f','--',...files.slice(i,i+100)]);
 let modes='';for(const [rel,meta]of Object.entries(base))if(meta.mode!=='100644'){

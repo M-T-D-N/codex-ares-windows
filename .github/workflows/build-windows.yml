@@ -50,7 +50,14 @@ jobs:
           }
       - name: Isolate build caches on the checked workspace drive
         run: |
-          foreach ($key in 'CARGO_HOME','RUSTUP_HOME','CARGO_TARGET_DIR','npm_config_cache') {
+          # The longest V8 checkout suffix leaves 11 characters on MAX_PATH hosts.
+          $cargoHome = Join-Path $PWD.Drive.Root 'ares-c'
+          if ($cargoHome.Length -gt 11 -or (Test-Path -LiteralPath $cargoHome)) {
+            throw 'Short Cargo home unavailable or already in use'
+          }
+          New-Item -ItemType Directory -Path $cargoHome -ErrorAction Stop | Out-Null
+          "CARGO_HOME=$cargoHome" >> $env:GITHUB_ENV
+          foreach ($key in 'RUSTUP_HOME','CARGO_TARGET_DIR','npm_config_cache') {
             "$key=$(Join-Path $PWD ('build/' + $key))" >> $env:GITHUB_ENV
           }
       - name: Install locked toolchain in the isolated home
@@ -87,6 +94,11 @@ jobs:
         if: always()
         run: |
           Get-PSDrive -PSProvider FileSystem | Format-Table Name,Used,Free
+          if ($env:CARGO_HOME -eq (Join-Path $PWD.Drive.Root 'ares-c') -and (Test-Path -LiteralPath $env:CARGO_HOME)) {
+            $cargoBytes = (Get-ChildItem -LiteralPath $env:CARGO_HOME -File -Recurse -Force | Measure-Object Length -Sum).Sum
+            Write-Host "CARGO_HOME bytes=$cargoBytes"
+          }
+          Write-Host "Remaining workspace freeBytes=$($PWD.Drive.Free)"
           Get-ChildItem -Directory build -ErrorAction SilentlyContinue | ForEach-Object {
             $bytes = (Get-ChildItem -LiteralPath $_.FullName -File -Recurse -Force | Measure-Object Length -Sum).Sum
             Write-Host "$($_.Name) bytes=$bytes"

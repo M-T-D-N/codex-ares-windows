@@ -1,6 +1,6 @@
 # Windows Desktop compatibility
 
-**v0.1.0-preview.8** is an independent source reference for Windows x64 Desktop `26.1218.6710.0`. The patched native base is Codex `0.180.0`. The installed reference CLI identified itself as `0.180.0-alpha.5.1`. The versions serve different roles. Treat any other Desktop package or binary as unqualified. Keep the standard launcher if Local Work is essential.
+**v0.1.0-preview.9** is an independent source reference for Windows x64 Desktop `26.1218.6710.0`. The patched native base is Codex `0.180.0`. The installed reference CLI identified itself as `0.180.0-alpha.5.1`. The versions serve different roles. Treat any other Desktop package or binary as unqualified. Keep the standard launcher if Local Work is essential.
 
 ## Desktop contract
 

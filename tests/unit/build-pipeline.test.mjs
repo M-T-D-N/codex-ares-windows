@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,mkdir,rm,readFile} from 'node:fs/promises';
+import {mkdtemp,mkdir,rm,readFile,copyFile,lstat,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {spawnSync} from 'node:child_process';
+import {spawnSync,execFileSync} from 'node:child_process';
 const root=fileURLToPath(new URL('../..',import.meta.url)),harness=fileURLToPath(new URL('../build-pipeline.ps1',import.meta.url));
 const full=['restore','npm','source','v8','cli','companions','source','bundle','doctor','contract'];
 for(const engine of ['powershell.exe','pwsh.exe'])for(const scenario of ['success','restore-only','restore','npm','source','cli','companions','source-after','missing-binary','lock-after','bundle','contract','doctor','build-only','skip-bundle']){
@@ -129,3 +129,66 @@ for(const engine of ['powershell.exe','pwsh.exe']){
   });
  }
 }
+
+test('setup-native restores link text with Git mode 120000 even with core.symlinks=true',async t=>{
+ const tmp=await mkdtemp(join(process.env.ARES_TEST_TEMP,'link-index-'));
+ t.after(()=>rm(tmp,{recursive:true,force:true}));
+ const scripts=join(tmp,'scripts'),pkg=join(tmp,'patches/codex'),fixture=join(tmp,'fixture');
+ const source=join(tmp,'restored'),archive=join(tmp,'fixture.tar.gz');
+ for(const path of [scripts,pkg,fixture])await mkdir(path,{recursive:true});
+ for(const name of ['setup-native.mjs','source-line-endings.mjs'])await copyFile(join(root,'scripts',name),join(scripts,name));
+ const globalConfig=join(tmp,'global.gitconfig');
+ await writeFile(globalConfig,'[core]\n\tsymlinks = true\n\tautocrlf = false\n');
+ const env={...process.env,GIT_CONFIG_GLOBAL:globalConfig,GIT_CONFIG_NOSYSTEM:'1',GIT_CONFIG_COUNT:'0'};
+ for(const key of ['GIT_DIR','GIT_WORK_TREE','GIT_INDEX_FILE','GIT_CONFIG_PARAMETERS'])delete env[key];
+ const git=(cwd,...args)=>execFileSync('git',args,{cwd,env,encoding:'utf8',windowsHide:true}).trim();
+ const sha=data=>createHash('sha256').update(data).digest('hex');
+ const link='codex-rs/vendor/bubblewrap/LICENSE',file='COPYING';
+ git(fixture,'init','-q');
+ assert.equal(git(fixture,'config','--global','--get','core.symlinks'),'true');
+ await mkdir(join(fixture,'codex-rs/vendor/bubblewrap'),{recursive:true});
+ await writeFile(join(fixture,link),file);
+ await writeFile(join(fixture,file),'before\n');
+ git(fixture,'add','--',file);
+ const oid=git(fixture,'hash-object','-w',link);
+ git(fixture,'update-index','--add','--cacheinfo','120000,'+oid+','+link);
+ const baseTree=git(fixture,'write-tree');
+ const control=spawnSync('git',['-c','core.symlinks=true','update-index','--refresh'],{cwd:fixture,env,encoding:'utf8',windowsHide:true});
+ assert.equal(control.status,1,control.stderr);
+ assert.ok(control.stdout.includes(link+': needs update'),control.stdout);
+ git(fixture,'archive','--format=tar.gz','--prefix=fixture/','--output='+archive,baseTree);
+ await writeFile(join(fixture,file),'after\n');
+ git(fixture,'add','--',file);
+ const restoredTree=git(fixture,'write-tree');
+ const patch=git(fixture,'diff',baseTree,restoredTree,'--',file)+'\n';
+ const writeJSON=(name,data)=>writeFile(join(pkg,name+'.json'),JSON.stringify(data));
+ const regular=text=>({mode:'100644',sha256:sha(text)});
+ await writeFile(join(pkg,'native.patch'),patch);
+ await writeJSON('base-files',{[link]:{mode:'120000',sha256:sha(file)},[file]:regular('before\n')});
+ await writeJSON('modified-files',{files:{[file]:regular('after\n')}});
+ await writeJSON('upstream.lock',{baseTree,restoredTree,patch:{sha256:sha(patch)},archive:{sha256:sha(await readFile(archive))},
+  sourcePreparation:{sourceContentSha256:sha(file+'\0'+sha('after\n')+'\n')}});
+ // Git init may write symlinks=false on Windows without link privileges.
+ // Force the failing environment independently of the host and verify the saved setting below.
+ const inherited={...env,GIT_CONFIG_COUNT:'1',GIT_CONFIG_KEY_0:'core.symlinks',GIT_CONFIG_VALUE_0:'true'};
+ const setup=spawnSync(process.execPath,[join(scripts,'setup-native.mjs'),'--source',source,'--archive',archive],
+  {cwd:tmp,env:inherited,encoding:'utf8',windowsHide:true,timeout:30000});
+ assert.equal(setup.status,0,setup.stderr);
+ assert.equal(JSON.parse(setup.stdout).tree,restoredTree);
+ assert.equal(git(source,'config','--local','--get','core.symlinks'),'false');
+ assert.equal(git(source,'config','--global','--get','core.symlinks'),'true');
+ assert.equal(git(source,'update-index','--refresh'),'');
+ assert.equal(git(source,'write-tree'),restoredTree);
+ assert.equal(git(source,'ls-files','-s','--',link),'120000 '+oid+' 0\t'+link);
+ assert.ok((await lstat(join(source,link))).isFile());
+ assert.equal(await readFile(join(source,link),'utf8'),file);
+});
+
+test('Windows build budgets and reports the separate short Cargo home',async()=>{
+ const yaml=await readFile(join(root,'.github/workflows/build-windows.yml'),'utf8');
+ assert.match(yaml,/Join-Path \$PWD\.Drive\.Root 'ares-c'/);
+ assert.match(yaml,/\$cargoHome\.Length -gt 11/);
+ assert.match(yaml,/"CARGO_HOME=\$cargoHome" >> \$env:GITHUB_ENV/);
+ assert.doesNotMatch(yaml,/foreach \(\$key in 'CARGO_HOME'/);
+ assert.match(yaml,/Report remaining space[\s\S]*if: always\(\)[\s\S]*-LiteralPath \$env:CARGO_HOME[\s\S]*CARGO_HOME bytes=/);
+});

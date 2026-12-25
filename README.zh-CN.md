@@ -1,8 +1,10 @@
-# Codex Ares for Windows · v0.1.0-preview.8
+# Codex Ares for Windows · v0.1.0-preview.9
 
 [English](README.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
 **这是独立项目的最终参考版本，兼容范围有限。仅提供源代码。**
+
+preview.9 修复了 GitHub 托管的 `windows-2022` 运行器上的源码还原问题，并缩短了 CI 的 Cargo 路径。preview.8 的运行时行为和限制保持不变。
 
 Windows x64 · Codex Desktop `26.1218.6710.0` · Codex `0.180.0`
 

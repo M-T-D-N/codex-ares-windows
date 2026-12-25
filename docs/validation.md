@@ -2,6 +2,12 @@
 
 # Windows 0.180.0 validation
 
+## v0.1.0-preview.9 build correction
+
+The [preview.8 Windows run](https://github.com/M-T-D-N/codex-ares-windows/actions/runs/51760840440) passed the disk and memory checks but stopped at `git update-index --refresh` before native compilation. The materialized `codex-rs/vendor/bubblewrap/LICENSE` entry reported `needs update`. The same error reproduced with `core.symlinks=true`.
+
+The correction sets `core.symlinks=false` for the restore commands and the newly initialized source repository. A regression uses a real Git archive, a mode-120000 entry and a patch. A separate local restore with an inherited true setting verified all 11,367 regular files, Git modes and the original restored tree. The Windows workflow now uses a short isolated Cargo home. A hosted build exercises `-BuildOnly` and cannot establish a Desktop or provider result. The runtime observations below still refer to the preview.8 work.
+
 ## v0.1.0-preview.8 reference scope
 
 **Limited compatibility on Windows x64 Desktop 26.1218.6710.0.** These observations distinguish the source revision used for compilation, the launcher used in the live session and the subsequent launcher fix. The release contains source only. No hosted build, fresh launch of this final ZIP or future Desktop support is claimed.

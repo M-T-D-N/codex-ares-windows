@@ -1,8 +1,8 @@
-# Build and recover v0.1.0-preview.8 on Windows
+# Build and recover v0.1.0-preview.9 on Windows
 
 ## Reconstruct the source
 
-Verify the source ZIP before extraction. Compare `Get-FileHash -Algorithm SHA256 .\codex-ares-windows-0.1.0-preview.8-source.zip` with the entry in `SHA256SUMS.txt` from a trusted release. Extract to a new short path. The ZIP contains source and a self-excluding publication manifest. It does not contain a toolchain, upstream archive, compiled bundle or a user profile.
+Verify the source ZIP before extraction. Compare `Get-FileHash -Algorithm SHA256 .\codex-ares-windows-0.1.0-preview.9-source.zip` with the entry in `SHA256SUMS.txt` from a trusted release. Extract to a new short path. The ZIP contains source and a self-excluding publication manifest. It does not contain a toolchain, upstream archive, compiled bundle or a user profile.
 
 The [source lock](../patches/codex/upstream.lock.json) pins [Codex 0.180.0](https://github.com/openai/codex/tree/cc8ab2ea5654c15673ca3095fee461c88429a0c3), Cargo and npm inputs, rusty_v8 152.2.0 and its archive. Restoration applies the [patch](../patches/codex/PATCH_MAP.md), restores 81 deployed SQL byte sequences, and checks 11,367 regular files plus one materialized Git link and its mode. The 85 migration rows in the live database check count deployed databases separately.
 
@@ -43,7 +43,7 @@ For a source check only, set the short Cargo home first and use `.\scripts\setup
 
 ## Run source tests
 
-Use Windows PowerShell 5.1, PowerShell 7 and Python. Set `ARES_TEST_PYTHON` to the Python executable. Point `ARES_TEST_TEMP`, `TEMP`, `TMP` and `TMPDIR` at a writable test folder. Run `npm ci --ignore-scripts --no-audit --no-fund` and `npm test`. These are local regressions. The [Windows build workflow](../.github/workflows/build-windows.yml) defaults to 32 GiB workspace free space, 8 GiB visible RAM, two jobs and a 300-minute timeout. Its `BUILD_ONLY_PASS` marker covers the five-file bundle. A runner with a deep Cargo home may still need a shorter path. No hosted run is claimed.
+Use Windows PowerShell 5.1, PowerShell 7 and Python. Set `ARES_TEST_PYTHON` to the Python executable. Point `ARES_TEST_TEMP`, `TEMP`, `TMP` and `TMPDIR` at a writable test folder. Run `npm ci --ignore-scripts --no-audit --no-fund` and `npm test`. These are local regressions. The [Windows build workflow](../.github/workflows/build-windows.yml) defaults to 32 GiB workspace free space, 8 GiB visible RAM, two jobs and a 300-minute timeout. Its `BUILD_ONLY_PASS` marker covers the five-file bundle. On the disposable Windows runner, preview.9 creates a short Cargo home named `ares-c` at the root of the checked workspace drive. The report includes it separately from the build directory. Local builds should use a fresh dedicated path. See [validation](validation.md) for the earlier hosted failure.
 
 ## Update, recovery and removal
 

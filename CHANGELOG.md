@@ -1,5 +1,11 @@
 # Changes
 
+## v0.1.0-preview.9 / Windows build correction
+
+- Fix the [preview.8 hosted build failure](https://github.com/M-T-D-N/codex-ares-windows/actions/runs/51760840440). During source restoration, Git now treats link text as an ordinary working file and keeps mode `120000` in the index. The setting is scoped to restoration and the new source repository.
+- Give Cargo a fresh short directory on the checked workspace drive and include its size in the Windows build report.
+- Keep the native patch, Desktop target and runtime limitations of preview.8. This is a build correction only.
+
 ## v0.1.0-preview.8 / Codex 0.180.0
 
 - Final independent reference for Windows x64 Desktop 26.1218.6710.0. Development ended with preview.6. Preview.7 corrected runtime behavior. Future versions are unsupported.

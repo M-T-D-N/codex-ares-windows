@@ -1,8 +1,10 @@
-# Codex Ares for Windows · v0.1.0-preview.8
+# Codex Ares for Windows · v0.1.0-preview.9
 
 [English](README.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
 **제한된 호환 범위를 기록한 독립 프로젝트의 최종 소스 레퍼런스입니다. 실행 파일은 포함하지 않습니다.**
+
+preview.9는 GitHub 호스팅 `windows-2022` 러너의 소스 복원 오류를 수정하고 CI Cargo 경로를 줄였습니다. preview.8의 실행 동작과 제약은 동일합니다.
 
 Windows x64 · Codex Desktop `26.1218.6710.0` · Codex `0.180.0`
 

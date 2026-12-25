@@ -1,5 +1,9 @@
 # 변경 내역
 
+## v0.1.0-preview.9 / Windows 빌드 정정
+
+- Git의 링크 텍스트 복원과 인덱스 모드 검증을 수정했습니다. Windows CI는 짧은 전용 Cargo 경로를 만들고 사용량을 보고합니다. 네이티브 패치와 preview.8의 호환 범위는 유지합니다.
+
 ## v0.1.0-preview.8 / Codex 0.180.0
 
 - Windows x64 Desktop 26.1218.6710.0의 제한 호환 최종 레퍼런스입니다. preview.6 개발 종료와 preview.7 정정 방침을 유지합니다.

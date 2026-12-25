@@ -9,8 +9,8 @@
   "nativeSourceContentSha256": "234786d00db3c1854bea32dbbc5ab339ed51742879bc7e0300fecdbc3fdad422",
   "runtimeDependencies": "Pinned gpt-tokenizer installed by setup; no dependency tree distributed",
   "binaryDistribution": false,
-  "qualification": "v0.1.0-preview.8 independent source reference for Windows x64 Desktop 26.1218.6710.0. Limited live evidence on the earlier clean build and staged launcher. The final recheck was verified against the running session. See docs/validation.md for fallback, Registered Core, remote attribution and untested interactions.",
-  "sourceSnapshotSha256": "a1d802cbe3545f2317c5b96efd827f55ce96ffade3ecdb310781547097cf7a74",
+  "qualification": "v0.1.0-preview.9 Windows source build correction for Desktop 26.1218.6710.0. Same native patch and runtime scope as preview.8. See docs/validation.md for tested versions and limitations.",
+  "sourceSnapshotSha256": "07cb41f1de4836733cd9c34c496cc1d24a300314e467ad40c66daeef7dac6fbc",
   "sourceSnapshotMethod": "sha256(sorted POSIX path + NUL + file sha256 + LF), excludes publication manifest",
   "files": [
     {
@@ -25,8 +25,8 @@
     },
     {
       "path": ".github/workflows/build-windows.yml",
-      "bytes": 4508,
-      "sha256": "cc2572e269cb53731505f366b043a728637c41ea370981f2677a8199330ec4f5"
+      "bytes": 5319,
+      "sha256": "6f361fa9865b361355a8ef5cb72059a97cdc1a46175973ccccecac0746ad5fc9"
     },
     {
       "path": ".github/workflows/test.yml",
@@ -40,8 +40,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "bytes": 19493,
-      "sha256": "c0f1bc95699efe449b2a4c450f60b19faf0baf619f0fe969ce00b2243e7ee3bc"
+      "bytes": 20073,
+      "sha256": "fafa20b9c006000fc606c9c7d2abf4322b46ae74944d6a991233de231826e6c6"
     },
     {
       "path": "LICENSE",
@@ -50,23 +50,23 @@
     },
     {
       "path": "README.ja.md",
-      "bytes": 4572,
-      "sha256": "0e21b565a43c49ecb88a73177c55ddfd55969a07c7c5aaff7ef8b5fb99bb4ac9"
+      "bytes": 4781,
+      "sha256": "8ae477585661dfb2e0b4ec67d92ec672ae10fafe9ea34385ca6da4fa6be38672"
     },
     {
       "path": "README.ko.md",
-      "bytes": 4244,
-      "sha256": "b5b95870e8258e7c04489d155843a0dde40e0cd8d35ec9a7a624c108d65c73a9"
+      "bytes": 4430,
+      "sha256": "e264c2748cbee813ad03529c818bd7dc09e693951b0499075c94fb8d09edb678"
     },
     {
       "path": "README.md",
-      "bytes": 3702,
-      "sha256": "3eff161d8ba281c34b0a3359874dbeff480f7531a68fbd205f352d24dd9e6f7d"
+      "bytes": 3863,
+      "sha256": "1074de2c1a67efec70acb98b708c9301f6b7eb8dbddc1436c3e95f2b7fe578d6"
     },
     {
       "path": "README.zh-CN.md",
-      "bytes": 3760,
-      "sha256": "7ef5eae33ad9221e1ccd91c84645ad2d9b77b4afdcbf3cebcd3fa3c3af1b5306"
+      "bytes": 3937,
+      "sha256": "7b448d41dd58fa3f04b71f5e84fdd21e2b59f702fff4bb632e29230ad401b6fb"
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
@@ -90,18 +90,18 @@
     },
     {
       "path": "docs/build.md",
-      "bytes": 5739,
-      "sha256": "a3fee06edad39eab1447bbbf18549cdb4fe7ad71b824a5002f77a310df01c994"
+      "bytes": 5952,
+      "sha256": "43316747de36d20e2ee83694c0895f16964e11d4cb43cb4ef201759155bbac1c"
     },
     {
       "path": "docs/changes.ko.md",
-      "bytes": 18085,
-      "sha256": "73866c1026a19193b9fc3a7671b7c806536a62c75da8ad13f2afb303b33866f6"
+      "bytes": 18368,
+      "sha256": "e9219a8ad831c63423bac3f66c2cfd4c3995d0d947008a1be56d22a5a3ef7b2b"
     },
     {
       "path": "docs/compatibility.md",
       "bytes": 3380,
-      "sha256": "83f8d93f0bf4ac118eb1d9b4b572b2bb26a96e24bc4bedd2815ac2050c960358"
+      "sha256": "08d12e3e53c46d274296bc3972032a2007b5e08894fe07246b00185b52db5930"
     },
     {
       "path": "docs/desktop-261016-candidate.md",
@@ -160,8 +160,8 @@
     },
     {
       "path": "docs/validation.md",
-      "bytes": 61023,
-      "sha256": "c8cae3c795f410b0361acaf0631bc0c836c3a5ee47e5f2fe57091e3ae05104ba"
+      "bytes": 61936,
+      "sha256": "42fb8d71a928d3f9500bc0d8a8bf451cc90e15855bd2d103f1e95b8ed98f50bd"
     },
     {
       "path": "licenses/Apache-2.0.txt",
@@ -186,12 +186,12 @@
     {
       "path": "package-lock.json",
       "bytes": 677,
-      "sha256": "56f76f37e645f477e3483e3cc2b15cebc154069d0e68f88cf421174d1a6427a6"
+      "sha256": "feadc90f3944541ba5b5d07603d14a2511aa4109ff380cbb75ae36e643adc031"
     },
     {
       "path": "package.json",
       "bytes": 386,
-      "sha256": "eb0c5105776ceb01c24f0b1b3819ffd5196b547ad256c2707356dd4025211a57"
+      "sha256": "ca24aaff55c504494ba2a21fb93dd1d281aed20e1eb402d1d03f1a792be7c8ac"
     },
     {
       "path": "patches/codex/PATCH_MAP.md",
@@ -276,7 +276,7 @@
     {
       "path": "patches/codex/upstream.lock.json",
       "bytes": 6688,
-      "sha256": "2b9f874811e69e5bd941e9a5888a29f6480b4a1c0f171a21133493d0108560a6"
+      "sha256": "ef35bc53ffe6e345847c5dd44b9e58266963b6a0d2cc8db51dc4d378868611d0"
     },
     {
       "path": "scripts/backend-discovery.ps1",
@@ -320,8 +320,8 @@
     },
     {
       "path": "scripts/setup-native.mjs",
-      "bytes": 6698,
-      "sha256": "7ed8c6ebff7f4f32b529a938e088699c99f81411601aac8d886f4fa0c06da49b"
+      "bytes": 6913,
+      "sha256": "5fafd4873f9077f9be2d4d35d3c4432a70b3e0718999cb7071730076bab15991"
     },
     {
       "path": "scripts/setup.mjs",
@@ -490,8 +490,8 @@
     },
     {
       "path": "tests/unit/build-pipeline.test.mjs",
-      "bytes": 8396,
-      "sha256": "82472cc7bfe456f5c0b240b97c8ea8322076efc90840444ce5717e77df676efa"
+      "bytes": 12781,
+      "sha256": "7749280b6aeaa623cb823ad8781168c9573f1e09f3d371bb37face6028ad9ffc"
     },
     {
       "path": "tests/unit/capability.test.mjs",
