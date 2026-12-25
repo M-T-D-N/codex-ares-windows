@@ -192,3 +192,22 @@ test('Windows build budgets and reports the separate short Cargo home',async()=>
  assert.doesNotMatch(yaml,/foreach \(\$key in 'CARGO_HOME'/);
  assert.match(yaml,/Report remaining space[\s\S]*if: always\(\)[\s\S]*-LiteralPath \$env:CARGO_HOME[\s\S]*CARGO_HOME bytes=/);
 });
+for(const engine of ['powershell.exe','pwsh.exe'])for(const scenario of ['vc-success','vc-failure']){
+ test('MSVC batch path with spaces: '+scenario+' ('+engine+')',async t=>{
+  const dir=await mkdtemp(join(process.env.ARES_TEST_TEMP,'vc-env-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const result=spawnSync(engine,['-NoProfile','-NonInteractive','-File',harness,'-Root',dir,'-Public',root,'-Case',scenario],
+   {encoding:'utf8',windowsHide:true,timeout:15000,env:{...process.env,ARES_TEST_VC_VALUE:''}});
+  assert.equal(result.status,0,result.stderr);
+  const r=JSON.parse(result.stdout);
+  if(scenario==='vc-success'){
+   assert.equal(r.error,null,r.error);
+   assert.equal(r.vcValue,'path with spaces=value');
+   assert.deepEqual(r.trace,full);
+  }else{
+   assert.match(r.error,/Visual Studio environment initialization failed/);
+   assert.ok(!r.vcValue);
+   assert.deepEqual(r.trace,['restore','npm']);
+  }
+ });
+}

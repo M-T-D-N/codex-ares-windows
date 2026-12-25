@@ -84,6 +84,15 @@ if($Case -like 'rust-*'){
  [IO.File]::WriteAllText($global:shim,"@echo off`r`necho $($global:fixturefixed.build.rustcVersion)`r`necho missing default toolchain 1>&2`r`nexit /b 1`r`n")
  if($Case -in @('rust-existing','rust-wrong')){Install-FixtureCompiler}
 }
+$vcFixture=$null
+if($Case -like 'vc-*'){
+ $env:VSCMD_ARG_TGT_ARCH=$null
+ $dir=Join-Path $Root 'Visual Studio (fixture)'
+ [void][IO.Directory]::CreateDirectory($dir)
+ $vcFixture=Join-Path $dir 'vcvars64.bat'
+ $rc=if($Case -eq 'vc-failure'){9}else{0}
+ [IO.File]::WriteAllText($vcFixture,"@echo off`r`nset VSCMD_ARG_TGT_ARCH=x64`r`nset ARES_TEST_VC_VALUE=path with spaces=value`r`nexit /b $rc`r`n")
+}
 $foreignRecord=Join-Path $Root 'target/build-result.json'
 [IO.File]::WriteAllText($foreignRecord,'{"schema":1,"captures":[{"id":"preserved-collector-evidence"}]}')
 $foreignHash=(Get-FileHash -LiteralPath $foreignRecord -Algorithm SHA256).Hash
@@ -92,11 +101,11 @@ try {
  if($Case -eq 'skip-bundle'){
   & (Join-Path $Root 'scripts/build-native.ps1') -SourceDir (Join-Path $Root 'source') -TargetDir (Join-Path $Root 'target') -IncludeCompanions -Offline -SkipBundle *> (Join-Path $Root 'output.txt')
  }else{
-  & (Join-Path $Root 'scripts/setup.ps1') -SourceDir (Join-Path $Root 'source') -Offline:($Case -ne 'rust-install') -RestoreOnly:($Case -eq 'restore-only') -BuildOnly:($Case -eq 'build-only') *> (Join-Path $Root 'output.txt')
+  & (Join-Path $Root 'scripts/setup.ps1') -SourceDir (Join-Path $Root 'source') -VcVarsPath $vcFixture -Offline:($Case -ne 'rust-install') -RestoreOnly:($Case -eq 'restore-only') -BuildOnly:($Case -eq 'build-only') *> (Join-Path $Root 'output.txt')
  }
  if($LASTEXITCODE -ne 0){$errorText='exit '+$LASTEXITCODE}
 } catch {$errorText=$_.Exception.Message+" | "+$_.ScriptStackTrace}
 $recordPath=Join-Path $Root 'target/ares-native-build.json'
 $record=if(Test-Path -LiteralPath $recordPath){Get-Content -Raw -LiteralPath $recordPath|ConvertFrom-Json}else{$null}
 $out=Get-Content -LiteralPath (Join-Path $Root 'output.txt') -Raw
-[pscustomobject]@{toolchain=$env:RUSTUP_TOOLCHAIN;output=[string]$out;case=$Case;trace=@($global:fixturetrace);error=$errorText;build=$record;foreignBuildRecordPreserved=((Get-FileHash -LiteralPath $foreignRecord -Algorithm SHA256).Hash -ceq $foreignHash);partialBundlePreserved=(Test-Path -LiteralPath (Join-Path $Root 'bundle/partial-fixture'));modelCalls=0;desktopStarted=$false}|ConvertTo-Json -Depth 12 -Compress
+[pscustomobject]@{vcValue=$env:ARES_TEST_VC_VALUE;toolchain=$env:RUSTUP_TOOLCHAIN;output=[string]$out;case=$Case;trace=@($global:fixturetrace);error=$errorText;build=$record;foreignBuildRecordPreserved=((Get-FileHash -LiteralPath $foreignRecord -Algorithm SHA256).Hash -ceq $foreignHash);partialBundlePreserved=(Test-Path -LiteralPath (Join-Path $Root 'bundle/partial-fixture'));modelCalls=0;desktopStarted=$false}|ConvertTo-Json -Depth 12 -Compress

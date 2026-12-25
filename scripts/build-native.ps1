@@ -47,8 +47,25 @@ if(-not $env:VSCMD_ARG_TGT_ARCH){
     $installation=& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
     $VcVarsPath=Join-Path $installation 'VC/Auxiliary/Build/vcvars64.bat'
   }
-  $vcEnvironment=& cmd.exe /d /s /c ('""'+$VcVarsPath+'" >nul && set"')
-  if($LASTEXITCODE -ne 0){throw 'Visual Studio environment initialization failed.'}
+  # Pass a single cmd command line directly. PowerShell's native argument
+  # marshalling otherwise adds quotes to the already quoted batch path.
+  $vcInfo=[Diagnostics.ProcessStartInfo]::new()
+  $vcInfo.FileName=Join-Path ([Environment]::SystemDirectory) 'cmd.exe'
+  $vcInfo.UseShellExecute=$false
+  $vcInfo.CreateNoWindow=$true
+  $vcInfo.RedirectStandardOutput=$true
+  $vcInfo.StandardOutputEncoding=[Text.Encoding]::Unicode
+  $vcInfo.EnvironmentVariables['ARES_VC_BATCH']=(Get-Item -LiteralPath $VcVarsPath -ErrorAction Stop).FullName
+  $vcInfo.Arguments='/d /v:off /u /s /c ""%ARES_VC_BATCH%" >nul && set"'
+  $vcProcess=[Diagnostics.Process]::Start($vcInfo)
+  try {
+    $vcEnvironment=$vcProcess.StandardOutput.ReadToEnd() -split '\r?\n'
+    $vcProcess.WaitForExit()
+    if($vcProcess.ExitCode -ne 0 -or $vcEnvironment -notcontains 'VSCMD_ARG_TGT_ARCH=x64'){
+      throw 'Visual Studio environment initialization failed.'
+    }
+  } finally {$vcProcess.Dispose()}
+  $vcEnvironment=$vcEnvironment | Where-Object {$_ -notlike 'ARES_VC_BATCH=*'}
   foreach($entry in $vcEnvironment){$separator=$entry.IndexOf('=');if($separator -gt 0){[Environment]::SetEnvironmentVariable($entry.Substring(0,$separator),$entry.Substring($separator+1),'Process')}}
 }
 $env:CARGO_TARGET_DIR=$TargetDir

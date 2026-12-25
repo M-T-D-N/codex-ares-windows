@@ -10,7 +10,7 @@
   "runtimeDependencies": "Pinned gpt-tokenizer installed by setup; no dependency tree distributed",
   "binaryDistribution": false,
   "qualification": "v0.1.0-preview.9 Windows source build correction for Desktop 26.1218.6710.0. Same native patch and runtime scope as preview.8. See docs/validation.md for tested versions and limitations.",
-  "sourceSnapshotSha256": "07cb41f1de4836733cd9c34c496cc1d24a300314e467ad40c66daeef7dac6fbc",
+  "sourceSnapshotSha256": "64b4a2d03ccde51f7bb29788881ec377feae13a8cd1abd7c1445960ecc32eb4d",
   "sourceSnapshotMethod": "sha256(sorted POSIX path + NUL + file sha256 + LF), excludes publication manifest",
   "files": [
     {
@@ -40,8 +40,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "bytes": 20073,
-      "sha256": "fafa20b9c006000fc606c9c7d2abf4322b46ae74944d6a991233de231826e6c6"
+      "bytes": 20191,
+      "sha256": "284187e1660b0e37acca9eb88bbf06b32ad8c40be7a5bf581433cc3d3e657882"
     },
     {
       "path": "LICENSE",
@@ -160,8 +160,8 @@
     },
     {
       "path": "docs/validation.md",
-      "bytes": 61936,
-      "sha256": "42fb8d71a928d3f9500bc0d8a8bf451cc90e15855bd2d103f1e95b8ed98f50bd"
+      "bytes": 62298,
+      "sha256": "8f4a4be284ca4d2321ec8e538cfc5786d3464d1d87d9095507b79462aac5411b"
     },
     {
       "path": "licenses/Apache-2.0.txt",
@@ -285,8 +285,8 @@
     },
     {
       "path": "scripts/build-native.ps1",
-      "bytes": 9119,
-      "sha256": "799c5a2e96acc6335a37742ffa4d52f65108e83b3e1e5b1b72f6b0e525465ae2"
+      "bytes": 10009,
+      "sha256": "7b7cde2872a55218ff3ede28348809a6e4b9d09cc8e850f5abfa79e9388e17ce"
     },
     {
       "path": "scripts/bundle.mjs",
@@ -445,8 +445,8 @@
     },
     {
       "path": "tests/build-pipeline.ps1",
-      "bytes": 8296,
-      "sha256": "0db73adc503f4c8558be09757a269286e6fbba93f1a4af2f2a5b5233037dd873"
+      "bytes": 8749,
+      "sha256": "7392e08183a62451b02f776e01db653066ed867f075e34e2fe9a05de9fe86ee2"
     },
     {
       "path": "tests/desktop-startup.ps1",
@@ -490,8 +490,8 @@
     },
     {
       "path": "tests/unit/build-pipeline.test.mjs",
-      "bytes": 12781,
-      "sha256": "7749280b6aeaa623cb823ad8781168c9573f1e09f3d371bb37face6028ad9ffc"
+      "bytes": 13716,
+      "sha256": "4c2cbfd7c2bb912e187171e1c17d75a0ed7ddf3ef274508460974ec04b6964d0"
     },
     {
       "path": "tests/unit/capability.test.mjs",

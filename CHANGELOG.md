@@ -3,6 +3,7 @@
 ## v0.1.0-preview.9 / Windows build correction
 
 - Fix the [preview.8 hosted build failure](https://github.com/M-T-D-N/codex-ares-windows/actions/runs/51760840440). During source restoration, Git now treats link text as an ordinary working file and keeps mode `120000` in the index. The setting is scoped to restoration and the new source repository.
+- Preserve quoted Visual Studio batch paths on Windows PowerShell and PowerShell 7. Stop if x64 initialization fails.
 - Give Cargo a fresh short directory on the checked workspace drive and include its size in the Windows build report.
 - Keep the native patch, Desktop target and runtime limitations of preview.8. This is a build correction only.
 
