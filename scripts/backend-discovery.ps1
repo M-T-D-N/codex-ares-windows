@@ -50,15 +50,29 @@ function Split-AresWindowsCommandLine([string]$CommandLine) {
   $tokens.ToArray()
 }
 function Test-AresNativeCommand($Tokens,[string]$Role) {
-  # Desktop can put repeatable global -c/--config overrides before the subcommand.
+  # Only CliConfigOverrides and FeatureToggles are global in the locked CLI.
+  # Stop at the first subcommand. Never search values or trailing arguments for roles.
   for($i=1;$i -lt $Tokens.Count;$i++) {
     $arg=$Tokens[$i]
+    if($arg -cmatch '^--(?:enable|disable)(?:=(.*))?$') {
+      if($Matches.ContainsKey(1)) {
+        $feature=$Matches[1]
+      } else {
+        $i++
+        if($i -ge $Tokens.Count){return $false}
+        $feature=$Tokens[$i]
+      }
+      if($feature -cnotmatch '^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$' -or $feature -cin @('app-server','exec-server')){return $false}
+      continue
+    }
     if($arg -ceq '-c' -or $arg -ceq '--config') {
       $i++
       if($i -ge $Tokens.Count){return $false}
       $override=$Tokens[$i]
     } elseif($arg.StartsWith('--config=',[StringComparison]::Ordinal)) {
       $override=$arg.Substring(9)
+    } elseif($arg.StartsWith('-c=',[StringComparison]::Ordinal)) {
+      $override=$arg.Substring(3)
     } elseif($arg.StartsWith('-c',[StringComparison]::Ordinal)) {
       $override=$arg.Substring(2)
     } else {
@@ -76,6 +90,8 @@ function Get-AresProcessRole($Process) {
   if([IO.Path]::GetFileName($Process.ExecutablePath) -ieq 'codex.exe') {
     if(Test-AresNativeCommand $tokens 'app-server'){return 'app-server'}
     if(Test-AresNativeCommand $tokens 'exec-server'){return 'exec-server'}
+    # A malformed or unsupported prefix must not be interpreted as an idle executor.
+    if($tokens.Count -lt 2 -or $tokens[1].StartsWith('-')){return 'unknown'}
     return 'other-native'
   }
   $types=@($tokens | Where-Object {$_ -like '--type=*' -or $_ -eq '--type'})
@@ -86,7 +102,7 @@ function Get-AresProcessRole($Process) {
   return 'other-desktop'
 }
 function Get-AresBackendObservation($Processes,[string]$DesktopPath,[string]$CandidatePath,[string]$InstalledNativePath,$ExpectedSessionId=$null) {
-  $unknown=[pscustomobject]@{state='unknown';kind='unknown';chain=$null}
+  $unknown=[pscustomobject]@{state='unknown';kind='unknown';chain=$null;executor=$null;executorValid=$false}
   $rows=@($Processes)
   if(@($rows | Group-Object ProcessId | Where-Object {$_.Count -ne 1}).Count){return $unknown}
   # Unreadable census entries cannot establish absence or a unique chain safely.
@@ -116,12 +132,14 @@ function Get-AresBackendObservation($Processes,[string]$DesktopPath,[string]$Can
       [pscustomobject]@{desktop=$root;middle=$middle;backend=$backend;kind=$kind}
     }
   })
-  if($chains.Count -gt 1){return [pscustomobject]@{state='ambiguous';kind='unknown';chain=$null}}
+  if($chains.Count -gt 1){return [pscustomobject]@{state='ambiguous';kind='unknown';chain=$null;executor=$null;executorValid=$false}}
   # Local Work may start before the model backend or only on demand.
   $owner=if($chains.Count){$chains[0].desktop}elseif($roots.Count -eq 1){$roots[0]}
-  $executors=@($rows | Where-Object {$owner -and $_.ParentProcessId -eq $owner.ProcessId -and
-    (Get-AresProcessRole $_) -eq 'exec-server'})
-  $valid=$roots.Count -le 1 -and $executors.Count -le 1
+  $children=@($rows | Where-Object {$owner -and $_.ParentProcessId -eq $owner.ProcessId -and
+    [IO.Path]::GetFileName($_.ExecutablePath) -ieq 'codex.exe'})
+  $executors=@($children | Where-Object {(Get-AresProcessRole $_) -eq 'exec-server'})
+  $unclassified=@($children | Where-Object {(Get-AresProcessRole $_) -eq 'unknown'})
+  $valid=$roots.Count -le 1 -and $executors.Count -le 1 -and $unclassified.Count -eq 0
   if($executors.Count -eq 1) {
     $valid=$valid -and $executors[0].SessionId -eq $owner.SessionId -and
       (Get-AresProcessStartMilliseconds $executors[0].CreationDate) -ge (Get-AresProcessStartMilliseconds $owner.CreationDate)
@@ -149,7 +167,7 @@ function Get-AresExecutionIdentities($Observation,$CandidatePath,$CandidateHash,
   }
 }
 function Test-AresSameExecutor($First,$Second) {
-  if($First.executorValid -ne $Second.executorValid){return $false}
+  if(-not $First.executorValid -or -not $Second.executorValid){return $false}
   if(-not $First.executor){return -not $Second.executor}
   return Test-AresProcessIdentity $First.executor $Second.executor
 }

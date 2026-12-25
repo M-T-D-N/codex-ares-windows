@@ -30,17 +30,33 @@ if($env:npm_config_cache -notmatch '^[a-zA-Z]:[\\/]'){throw 'npm cache must be a
 # Reuse an exact existing compiler. Otherwise use rustup in project-owned homes;
 # never change the user's default toolchain or shared Cargo/Rust installation.
 $buildLock=Get-Content -LiteralPath (Join-Path $repoRoot 'patches/codex/upstream.lock.json') -Raw | ConvertFrom-Json
+function Invoke-RustProbe([string]$Program,[string[]]$Arguments) {
+  # A rustup shim in a fresh home legitimately exits nonzero and writes stderr.
+  # Limit native error handling changes to this probe (including Windows PowerShell).
+  $ErrorActionPreference='Continue'
+  $PSNativeCommandUseErrorActionPreference=$false
+  $lines=@(& $Program @Arguments 2>$null)
+  if($LASTEXITCODE -eq 0 -and $lines.Count -eq 1){return ([string]$lines[0]).Trim()}
+}
 $rustCommand=Get-Command rustc -ErrorAction SilentlyContinue
-$observedRust=if($rustCommand){([string](& $rustCommand.Source --version)).Trim()}else{''}
-if($observedRust -ne $buildLock.build.rustcVersion){
+$observedRust=if($rustCommand){Invoke-RustProbe $rustCommand.Source @('--version')}
+if($observedRust -cne $buildLock.build.rustcVersion){
   $rustup=(Get-Command rustup -ErrorAction Stop).Source
-  if($Offline){throw 'Pinned Rust toolchain is unavailable offline.'}
   $toolchain='1.99.1-x86_64-pc-windows-msvc'
-  & $rustup toolchain install $toolchain --profile minimal --no-self-update
-  if($LASTEXITCODE -ne 0){throw 'Project-local pinned Rust installation failed.'}
   $env:RUSTUP_TOOLCHAIN=$toolchain
-  $compiler=& $rustup which --toolchain $toolchain rustc
-  if($LASTEXITCODE -ne 0){throw 'Pinned compiler path unavailable.'}
+  $lookup=@('which','--toolchain',$toolchain,'rustc')
+  $compiler=Invoke-RustProbe $rustup $lookup
+  if(-not $compiler){
+    if($Offline){throw 'Pinned Rust toolchain is unavailable offline.'}
+    & $rustup toolchain install $toolchain --profile minimal --no-self-update
+    if($LASTEXITCODE -ne 0){throw 'Project-local pinned Rust installation failed.'}
+    $compiler=Invoke-RustProbe $rustup $lookup
+  }
+  if(-not $compiler -or -not [IO.Path]::IsPathRooted($compiler) -or
+    -not (Test-Path -LiteralPath $compiler -PathType Leaf)){throw 'Pinned compiler path unavailable.'}
+  if((Invoke-RustProbe $compiler @('--version')) -cne $buildLock.build.rustcVersion){
+    throw 'Selected Rust compiler differs from the build lock.'
+  }
   $env:PATH=(Split-Path -Parent $compiler)+';'+$env:PATH
 }
 Push-Location $repoRoot

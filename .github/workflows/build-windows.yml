@@ -1,5 +1,12 @@
 name: Locked Windows build
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      min_free_disk_gb:
+        description: 'Minimum free workspace GiB. Set from measured clean-build peak plus headroom.'
+        type: number
+        required: true
+        default: 20
 permissions:
   contents: read
 jobs:
@@ -7,6 +14,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 300
     env:
+      MIN_FREE_DISK_GB: ${{ inputs.min_free_disk_gb }}
       CARGO_INCREMENTAL: "0"
       CARGO_BUILD_JOBS: "2"
       RUSTUP_TOOLCHAIN: 1.99.1-x86_64-pc-windows-msvc
@@ -20,22 +28,45 @@ jobs:
           node-version: '24'
       - name: Check workspace disk and physical RAM before restore
         run: |
-          $drive = Get-PSDrive -Name $PWD.Drive.Name
+          $drives = @(Get-PSDrive -PSProvider FileSystem | Where-Object { $null -ne $_.Free } | Sort-Object Free -Descending)
+          $workspace = $drives | Where-Object Name -eq $PWD.Drive.Name
+          if (!$workspace) { throw 'Workspace drive capacity unavailable' }
+          $drives | Format-Table Name,Used,Free
           $os = Get-CimInstance Win32_OperatingSystem
           $ram = $os.TotalVisibleMemorySize * 1KB
-          Write-Host "Free disk bytes=$($drive.Free) RAM bytes=$ram available KiB=$($os.FreePhysicalMemory)"
-          if ($drive.Free -lt 32GB -or $ram -lt 8GB) {
-            throw 'Requires 32 GiB free workspace disk and 8 GiB visible RAM. Use a larger runner.'
+          Write-Host "Largest=$($drives[0].Name) freeBytes=$($drives[0].Free)"
+          Write-Host "Workspace=$($workspace.Name) freeBytes=$($workspace.Free) minimumGiB=$env:MIN_FREE_DISK_GB"
+          Write-Host "RAM bytes=$ram availableKiB=$($os.FreePhysicalMemory) PowerShell=$($PSVersionTable.PSVersion)"
+          foreach ($tool in 'git','node','npm','rustup','cmake') {
+            $binary = Get-Command $tool -CommandType Application -ErrorAction Stop | Select-Object -First 1
+            Write-Host "$tool $($binary.Source) fileVersion=$($binary.Version)"
           }
+          $minimum = 0
+          if (![int]::TryParse($env:MIN_FREE_DISK_GB, [ref]$minimum) -or $minimum -lt 1) {
+            throw 'min_free_disk_gb must be a positive integer'
+          }
+          if ($workspace.Free -lt $minimum * 1GB -or $ram -lt 8GB) {
+            throw "Requires $minimum GiB free on the workspace drive and 8 GiB visible RAM."
+          }
+      - name: Isolate build caches on the checked workspace drive
+        run: |
           foreach ($key in 'CARGO_HOME','RUSTUP_HOME','CARGO_TARGET_DIR','npm_config_cache') {
             "$key=$(Join-Path $PWD ('build/' + $key))" >> $env:GITHUB_ENV
           }
       - name: Install locked toolchain in the isolated home
         run: |
+          foreach ($tool in 'git','node','npm','rustup','cmake') {
+            & $tool --version
+            if ($LASTEXITCODE -ne 0) { throw "$tool version unavailable" }
+          }
           rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --no-self-update
           if ($LASTEXITCODE -ne 0) { throw 'Rust installation failed' }
           rustup which rustc
           if ($LASTEXITCODE -ne 0) { throw 'Rust compiler unavailable' }
+          rustc -vV
+          if ($LASTEXITCODE -ne 0) { throw 'Rust compiler version unavailable' }
+          cargo --version
+          if ($LASTEXITCODE -ne 0) { throw 'Cargo version unavailable' }
       - name: Build and verify bundle without Desktop or models
         run: |
           ./scripts/setup.ps1 -BuildOnly

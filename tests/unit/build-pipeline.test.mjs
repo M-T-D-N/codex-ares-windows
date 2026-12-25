@@ -37,3 +37,63 @@ for(const engine of ['powershell.exe','pwsh.exe'])for(const scenario of ['succes
   if(post[scenario])assert.equal(r.build.postBuild,post[scenario]);
  });
 }
+
+for(const engine of ['powershell.exe','pwsh.exe']){
+ for(const scenario of ['rust-empty','rust-existing','rust-install','rust-wrong']){
+  test('isolated rustup home: '+scenario+' ('+engine+')',async()=>{
+   assert(process.env.ARES_TEST_TEMP);
+   const dir=await mkdtemp(join(process.env.ARES_TEST_TEMP,'rust-home-'));
+   const result=spawnSync(engine,['-NoProfile','-NonInteractive','-File',harness,'-Root',dir,'-Public',root,'-Case',scenario],
+     {encoding:'utf8',windowsHide:true,timeout:15000});
+   assert.equal(result.error,undefined);assert.equal(result.status,0,result.stderr);
+   const r=JSON.parse(result.stdout);
+   assert.equal(r.toolchain,'unrelated-default');
+   if(scenario==='rust-empty'||scenario==='rust-wrong'){
+    assert.deepEqual(r.trace,['restore','which']);
+    assert.match(r.error,scenario==='rust-empty'?/unavailable offline/:/differs from the build lock/);
+    assert.equal(r.build,null);
+   }else{
+    assert.equal(r.error,null);
+    const expected=scenario==='rust-existing'?['which']:['which','install','which'];
+    assert.deepEqual(r.trace,['restore',...expected,...full.slice(1)]);
+    assert.equal(r.build.verification,'DESKTOP_CONTRACT_VERIFIED');
+   }
+  });
+ }
+}
+
+test('Windows workflow uses the dispatch disk limit on the workspace and reports the largest drive',async()=>{
+ const yaml=await readFile(join(root,'.github/workflows/build-windows.yml'),'utf8');
+ assert.match(yaml,/min_free_disk_gb:[\s\S]*?type: number\s+required: true\s+default: 20/);
+ assert.match(yaml,/MIN_FREE_DISK_GB: \$\{\{ inputs\.min_free_disk_gb \}\}/);
+ const step=yaml.match(/- name: Check workspace disk[^\n]*\n +run: \|\n((?: {10}[^\n]*\n)+)/);
+ assert.ok(step);
+ const command=`
+ $ErrorActionPreference='Stop'
+ function Get-PSDrive($PSProvider){
+   if($PSProvider -ne 'FileSystem'){throw 'missing FileSystem provider'}
+   [pscustomobject]@{Name=$PWD.Drive.Name;Free=20GB}
+   [pscustomobject]@{Name='LargestFixture';Free=55GB}
+ }
+ function Get-CimInstance { [pscustomobject]@{TotalVisibleMemorySize=$ramKiB;FreePhysicalMemory=5000000} }
+ function Get-Command($Name,$CommandType,$ErrorAction){[pscustomobject]@{Source=$Name;Version='fixture'}}
+ $preflight={`+step[1]+`}
+ $ramKiB=16MB
+ $env:MIN_FREE_DISK_GB='20'
+ & $preflight
+ foreach($limit in '21','0','-1','bad','1.5','19'){
+   $env:MIN_FREE_DISK_GB=$limit
+   if($limit -eq '19'){$ramKiB=4MB}
+   $failed=$false
+   try { & $preflight } catch {
+     if($_.Exception.Message -notmatch '^(Requires |min_free_disk_gb must)'){throw}
+     $failed=$true
+   }
+   if(!$failed){throw "accepted invalid capacity: $limit"}
+ }
+ `;
+ const run=spawnSync('pwsh.exe',['-NoProfile','-NonInteractive','-Command',command],{encoding:'utf8',windowsHide:true,timeout:15000});
+ assert.equal(run.status,0,run.stderr);
+ assert.match(run.stdout,/Largest=LargestFixture freeBytes=59055800320/);
+ assert.match(run.stdout,/Workspace=\w+ freeBytes=21474836480 minimumGiB=20/);
+});

@@ -14,7 +14,30 @@ $global:fixturefixed|ConvertTo-Json -Depth 15|Set-Content -LiteralPath (Join-Pat
 [IO.File]::WriteAllText((Join-Path $Root 'scripts/prepare-v8.ps1'),"param(`$SourceDir,`$CacheDir,[switch]`$Offline)`nAdd-Trace 'v8'`n[pscustomobject]@{archive='synthetic-archive';binding='synthetic-binding'}")
 function Get-Command {
  param([string]$Name,$CommandType,$ErrorAction)
- switch($Name){'rustc'{[pscustomobject]@{Source='Invoke-FixtureRust'}} 'cargo'{[pscustomobject]@{Source='Invoke-FixtureCargo'}} 'node'{[pscustomobject]@{Source='node'}} default{throw ('Unexpected tool lookup '+$Name)}}
+ if($Name -eq 'rustc' -and $global:fixturecase -like 'rust-*') {
+   $selected=if($env:PATH.Split(';')[0] -eq $global:pinnedBin){$global:pinnedRust}else{$global:shim}
+   return [pscustomobject]@{Source=$selected}
+ }
+ switch($Name){'rustup'{[pscustomobject]@{Source='Invoke-FixtureRustup'}} 'rustc'{[pscustomobject]@{Source='Invoke-FixtureRust'}} 'cargo'{[pscustomobject]@{Source='Invoke-FixtureCargo'}} 'node'{[pscustomobject]@{Source='node'}} default{throw ('Unexpected tool lookup '+$Name)}}
+}
+function Install-FixtureCompiler {
+ [void][IO.Directory]::CreateDirectory($global:pinnedBin)
+ $version=if($global:fixturecase -eq 'rust-wrong'){'rustc wrong'}else{$global:fixturefixed.build.rustcVersion}
+ $body='@echo off'+"`r`n"+'if "%1"=="-vV" goto host'+"`r`n"+"echo $version`r`nexit /b 0`r`n:host`r`necho host: $($global:fixturefixed.build.target)`r`nexit /b 0`r`n"
+ [IO.File]::WriteAllText($global:pinnedRust,$body)
+}
+function Invoke-FixtureRustup {
+ $tool='1.99.1-x86_64-pc-windows-msvc'
+ if($env:RUSTUP_TOOLCHAIN -cne $tool -or $env:RUSTUP_HOME -ne (Join-Path $Root 'rustup')){throw 'wrong isolated toolchain'}
+ if(($args -join ' ') -ceq "which --toolchain $tool rustc"){
+   Add-Trace 'which'
+   if(Test-Path -LiteralPath $global:pinnedRust){$global:LASTEXITCODE=0;return $global:pinnedRust}
+   $global:LASTEXITCODE=1;return
+ }
+ if(($args -join ' ') -cne "toolchain install $tool --profile minimal --no-self-update"){throw 'unexpected rustup request'}
+ Add-Trace 'install'
+ Install-FixtureCompiler
+ $global:LASTEXITCODE=0
 }
 function Invoke-FixtureRust {
  $global:LASTEXITCODE=0
@@ -50,6 +73,16 @@ function Get-CimInstance {param($ClassName,$Filter) [pscustomobject]@{ProcessId=
 $env:RUSTUP_HOME=Join-Path $Root 'rustup';$env:npm_config_cache=Join-Path $Root 'npm'
 $env:CARGO_TARGET_DIR=Join-Path $Root 'target'
 $env:VSCMD_ARG_TGT_ARCH='x64';$env:CARGO_HOME=Join-Path $Root 'cargo';$global:LASTEXITCODE=0
+if($Case -like 'rust-*'){
+ $env:RUSTUP_TOOLCHAIN='unrelated-default'
+ [void][IO.Directory]::CreateDirectory($env:RUSTUP_HOME)
+ $global:pinnedBin=Join-Path $env:RUSTUP_HOME 'toolchains/1.99.1-x86_64-pc-windows-msvc/bin'
+ $global:pinnedRust=Join-Path $global:pinnedBin 'rustc.cmd'
+ $global:shim=Join-Path $Root 'empty-home.cmd'
+ # Even plausible stdout must be discarded on a failed native exit.
+ [IO.File]::WriteAllText($global:shim,"@echo off`r`necho $($global:fixturefixed.build.rustcVersion)`r`necho missing default toolchain 1>&2`r`nexit /b 1`r`n")
+ if($Case -in @('rust-existing','rust-wrong')){Install-FixtureCompiler}
+}
 $foreignRecord=Join-Path $Root 'target/build-result.json'
 [IO.File]::WriteAllText($foreignRecord,'{"schema":1,"captures":[{"id":"preserved-collector-evidence"}]}')
 $foreignHash=(Get-FileHash -LiteralPath $foreignRecord -Algorithm SHA256).Hash
@@ -58,11 +91,11 @@ try {
  if($Case -eq 'skip-bundle'){
   & (Join-Path $Root 'scripts/build-native.ps1') -SourceDir (Join-Path $Root 'source') -TargetDir (Join-Path $Root 'target') -IncludeCompanions -Offline -SkipBundle *> (Join-Path $Root 'output.txt')
  }else{
-  & (Join-Path $Root 'scripts/setup.ps1') -SourceDir (Join-Path $Root 'source') -Offline -RestoreOnly:($Case -eq 'restore-only') -BuildOnly:($Case -eq 'build-only') *> (Join-Path $Root 'output.txt')
+  & (Join-Path $Root 'scripts/setup.ps1') -SourceDir (Join-Path $Root 'source') -Offline:($Case -ne 'rust-install') -RestoreOnly:($Case -eq 'restore-only') -BuildOnly:($Case -eq 'build-only') *> (Join-Path $Root 'output.txt')
  }
  if($LASTEXITCODE -ne 0){$errorText='exit '+$LASTEXITCODE}
 } catch {$errorText=$_.Exception.Message+" | "+$_.ScriptStackTrace}
 $recordPath=Join-Path $Root 'target/ares-native-build.json'
 $record=if(Test-Path -LiteralPath $recordPath){Get-Content -Raw -LiteralPath $recordPath|ConvertFrom-Json}else{$null}
 $out=Get-Content -LiteralPath (Join-Path $Root 'output.txt') -Raw
-[pscustomobject]@{output=[string]$out;case=$Case;trace=@($global:fixturetrace);error=$errorText;build=$record;foreignBuildRecordPreserved=((Get-FileHash -LiteralPath $foreignRecord -Algorithm SHA256).Hash -ceq $foreignHash);partialBundlePreserved=(Test-Path -LiteralPath (Join-Path $Root 'bundle/partial-fixture'));modelCalls=0;desktopStarted=$false}|ConvertTo-Json -Depth 12 -Compress
+[pscustomobject]@{toolchain=$env:RUSTUP_TOOLCHAIN;output=[string]$out;case=$Case;trace=@($global:fixturetrace);error=$errorText;build=$record;foreignBuildRecordPreserved=((Get-FileHash -LiteralPath $foreignRecord -Algorithm SHA256).Hash -ceq $foreignHash);partialBundlePreserved=(Test-Path -LiteralPath (Join-Path $Root 'bundle/partial-fixture'));modelCalls=0;desktopStarted=$false}|ConvertTo-Json -Depth 12 -Compress

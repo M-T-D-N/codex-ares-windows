@@ -16,6 +16,21 @@ $middle=Process 11 10 $desktopPath '--type=utility --utility-sub-type=node.mojom
 $backend=Process 12 11 $candidatePath 'app-server --analytics-default-enabled' 3
 $exec=Process 13 10 $stockPath 'exec-server' 2
 function Observe($Rows){Get-AresBackendObservation $Rows $desktopPath $candidatePath $stockPath}
+$desktopArgs='-c features.prefer_mxc=true -c features.statsig_gates=true --enable respect_system_proxy -c "forced_login_method=\"chatgpt\"" exec-server --concurrent-requests 32 --remote fixture --environment-id fixture'
+$liveShape=Process 30088 10 $stockPath $desktopArgs 3
+$words=@(Split-AresWindowsCommandLine $liveShape.CommandLine)
+Check ($words[8] -ceq 'forced_login_method="chatgpt"' -and $words[9] -ceq 'exec-server') 'escaped quotes stay inside one config value'
+Check ((Observe @($root,$middle,$backend,$liveShape)).executor.ProcessId -eq 30088) '6710 Desktop Local Work argument order'
+foreach($prefix in @('--enable respect_system_proxy','--disable example','--enable=example','--disable=example','-c=key=value --disable a --config=k=v --enable=b --disable=c')){
+  foreach($role in 'app-server','exec-server'){
+    Check ((Get-AresProcessRole (Process 22 10 $stockPath "$prefix $role")) -ceq $role) ('global options: '+$prefix+' '+$role)
+  }
+}
+foreach($prefix in @('--enable','--enable=','--disable=','--disable --enable=x','--enable exec-server','--unsupported value','--enable="two words"','--Enable f','--config=bad')){
+  $bad=Process 21 10 $stockPath "$prefix exec-server"
+  $obs=Observe @($root,$middle,$backend,$bad)
+  Check (-not $obs.executorValid -and -not $obs.executor) ('unresolved direct child is not idle: '+$prefix)
+}
 $chain=(Observe @($root,$middle,$backend,$exec)).chain
 Check ($chain -and $chain.middle.ProcessId -eq 11 -and $chain.kind -eq 'candidate') 'bounded NodeService candidate chain'
 $direct=Clone $backend;$direct.ParentProcessId=10
@@ -63,6 +78,14 @@ foreach($property in @('CommandLine','ExecutablePath','CreationDate','SessionId'
   Check ((Observe @($root,$middle,$b)).state -eq 'unknown') ('unreadable '+$property)
 }
 $duplicate=Clone $backend;$duplicate.ProcessId=14
+$ambiguous=Observe @($root,$middle,$backend,$duplicate)
+Check ($null -eq $ambiguous.executor -and $false -eq $ambiguous.executorValid) 'explicit invalid executor on ambiguous model'
+Check (-not (Test-AresSameExecutor $ambiguous $ambiguous)) 'ambiguous observations never agree'
+$invalid=Observe @($root,$middle,$backend,$backend)
+$idle=Observe @($root,$middle,$backend)
+Check (-not (Test-AresSameExecutor $invalid $invalid)) 'unknown observations never agree'
+Check (-not (Test-AresSameExecutor $invalid $idle) -and -not (Test-AresSameExecutor $idle $invalid)) 'either invalid observation rejects equality'
+Check (Test-AresSameExecutor $idle $idle) 'two proven idle observations agree'
 Check ((Observe @($root,$middle,$backend,$duplicate)).state -eq 'ambiguous') 'duplicate app-server chains rejected'
 Check ((Observe @($root,$middle,$backend,$backend)).state -eq 'unknown') 'duplicate PID census rejected'
 $other=Clone $backend;$other.ExecutablePath='D:\Unrelated\codex.exe';$other.CommandLine='"D:\Unrelated\codex.exe" app-server'
@@ -133,7 +156,7 @@ try {
     return $item
   }
   $statusFile=Join-Path $fixture 'scripts/status.ps1'
-  $executor=Process 13 10 $stockPath '-c feature=true exec-server' 3
+  $executor=Process 13 10 $stockPath $desktopArgs 3
   $executor.SessionId=$testSession
   $global:AresBackendTestState.rows=@($root,$middle,$backend,$executor)
   $dual=& $statusFile | ConvertFrom-Json
@@ -248,6 +271,16 @@ try {
   $global:AresBackendTestState.rows=@($root,$middle,$backend,$executor)
   Confirm-AresLaunchIdentity $launch $fixture $candidatePath $desktopPath
   Check ($launch.modelBackend.identity -ceq 'ares-candidate' -and $launch.localExecutor.identity -ceq 'installed-stock') 'start records both verified executables'
+  foreach($prefix in @('--enable respect_system_proxy','--unknown value')) {
+    $invalidChild=Process 14 10 $candidatePath "$prefix exec-server" 3
+    $invalidChild.SessionId=$testSession
+    $global:AresBackendTestState.rows=@($root,$middle,$backend,$invalidChild)
+    $badStatus=& $statusFile | ConvertFrom-Json
+    Check (-not $badStatus.operationalBackendEligible -and $badStatus.localExecutor.identity -ne 'not-running') ('status refuses '+$prefix)
+    $rejected=$false
+    try{Confirm-AresLaunchIdentity $launch $fixture $candidatePath $desktopPath}catch{$rejected=$_.Exception.Message -match 'unexpected model or Local Work'}
+    Check $rejected ('completion refuses wrong executor '+$prefix)
+  }
   $wrong=Process 14 10 $candidatePath 'exec-server' 3
   $wrong.SessionId=$testSession
   $global:AresBackendTestState.rows=@($root,$middle,$backend,$wrong)

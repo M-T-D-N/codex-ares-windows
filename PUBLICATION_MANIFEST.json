@@ -10,7 +10,7 @@
   "runtimeDependencies": "Pinned gpt-tokenizer installed by setup; no dependency tree distributed",
   "binaryDistribution": false,
   "qualification": "Gate 2 candidate based on preview.7 for Desktop 26.1218.6710.0. Local simulated regression only. A CLI override suppresses Registered Core. Live Desktop, Local Work, model trials and clean build are not attested by this snapshot.",
-  "sourceSnapshotSha256": "32c729a11901cce3c3fe26cca8727bab31c7221b63e020731c7ecd5905551769",
+  "sourceSnapshotSha256": "fba1966d1fdcc7a874f86444ed376c6e9dab87663145a4e48408affe8330614b",
   "sourceSnapshotMethod": "sha256(sorted POSIX path + NUL + file sha256 + LF), excludes publication manifest",
   "files": [
     {
@@ -25,8 +25,8 @@
     },
     {
       "path": ".github/workflows/build-windows.yml",
-      "bytes": 2851,
-      "sha256": "c1cb0a4f321547bab2b49a4eb3c6a2e17eb65a0e149096e78494caca764877fd"
+      "bytes": 4508,
+      "sha256": "403d1a248347eeaa4cc8088a4cda6a75f17570321cb4aae9fd17ccb91c1d3765"
     },
     {
       "path": ".github/workflows/test.yml",
@@ -280,8 +280,8 @@
     },
     {
       "path": "scripts/backend-discovery.ps1",
-      "bytes": 13621,
-      "sha256": "7da25e49763e4ae6f59c31be3ddf7ba04fa0a6a9aeece079e2067954618ba342"
+      "bytes": 14646,
+      "sha256": "f07758a66fa6f67381405e410279ec7c52e3ed2048a51b0656a14f7e1ff2929c"
     },
     {
       "path": "scripts/build-native.ps1",
@@ -325,8 +325,8 @@
     },
     {
       "path": "scripts/setup.ps1",
-      "bytes": 4037,
-      "sha256": "f766b70edd08e0bd66f9c86a15571b41a687d8d742d594707776cc6edc78eab1"
+      "bytes": 4856,
+      "sha256": "d4edf6ae15bce92b09f7ef115c657b70737a5bbad8a4e7edc8e420b5bf9649d3"
     },
     {
       "path": "scripts/source-line-endings.mjs",
@@ -435,13 +435,13 @@
     },
     {
       "path": "tests/backend-discovery.ps1",
-      "bytes": 26063,
-      "sha256": "6b8ab0f88d86fdf8a28b6614f7f84dc3467edece47557d06cd21345a1945a751"
+      "bytes": 28781,
+      "sha256": "c932e5357b67522b24ed662dce7ffb0afbcc37040d709bf9d7697fe5438210a3"
     },
     {
       "path": "tests/build-pipeline.ps1",
-      "bytes": 6245,
-      "sha256": "1853ca2be23c98810d3455a7ad6db93290d77c0d7cd9078b7b0e8b9f662831cc"
+      "bytes": 8235,
+      "sha256": "5cdb0c536842cdde51f3a28b6a97aa9705ba8b1a813104a5e89e0187bc9786ce"
     },
     {
       "path": "tests/desktop-startup.ps1",
@@ -485,8 +485,8 @@
     },
     {
       "path": "tests/unit/build-pipeline.test.mjs",
-      "bytes": 4011,
-      "sha256": "3e15b52477afa8eac883304b136954e42f279206c0864a0bb8fff91eeafa89af"
+      "bytes": 6930,
+      "sha256": "fe7632cfb8f1571f26cae2ed752827ab8811bae60a4ff405e5bab3bf347cf893"
     },
     {
       "path": "tests/unit/capability.test.mjs",
