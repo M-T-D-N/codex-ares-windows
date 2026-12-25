@@ -49,7 +49,7 @@ function Split-AresWindowsCommandLine([string]$CommandLine) {
   }
   $tokens.ToArray()
 }
-function Test-AresAppServerCommand($Tokens) {
+function Test-AresNativeCommand($Tokens,[string]$Role) {
   # Desktop can put repeatable global -c/--config overrides before the subcommand.
   for($i=1;$i -lt $Tokens.Count;$i++) {
     $arg=$Tokens[$i]
@@ -62,7 +62,7 @@ function Test-AresAppServerCommand($Tokens) {
     } elseif($arg.StartsWith('-c',[StringComparison]::Ordinal)) {
       $override=$arg.Substring(2)
     } else {
-      return $arg -ceq 'app-server'
+      return $arg -ceq $Role
     }
     $split=$override.IndexOf('=')
     if($split -lt 1 -or $override.StartsWith('-') -or -not $override.Substring(0,$split).Trim()){return $false}
@@ -74,7 +74,8 @@ function Get-AresProcessRole($Process) {
   $tokens=@(Split-AresWindowsCommandLine $Process.CommandLine)
   if($tokens.Count -lt 1 -or $tokens[0] -cne $Process.ExecutablePath){return 'unknown'}
   if([IO.Path]::GetFileName($Process.ExecutablePath) -ieq 'codex.exe') {
-    if(Test-AresAppServerCommand $tokens){return 'app-server'}
+    if(Test-AresNativeCommand $tokens 'app-server'){return 'app-server'}
+    if(Test-AresNativeCommand $tokens 'exec-server'){return 'exec-server'}
     return 'other-native'
   }
   $types=@($tokens | Where-Object {$_ -like '--type=*' -or $_ -eq '--type'})
@@ -116,8 +117,41 @@ function Get-AresBackendObservation($Processes,[string]$DesktopPath,[string]$Can
     }
   })
   if($chains.Count -gt 1){return [pscustomobject]@{state='ambiguous';kind='unknown';chain=$null}}
-  if($chains.Count -eq 1){return [pscustomobject]@{state='matched';kind=$chains[0].kind;chain=$chains[0]}}
-  return [pscustomobject]@{state='absent';kind='unknown';chain=$null}
+  # Local Work may start before the model backend or only on demand.
+  $owner=if($chains.Count){$chains[0].desktop}elseif($roots.Count -eq 1){$roots[0]}
+  $executors=@($rows | Where-Object {$owner -and $_.ParentProcessId -eq $owner.ProcessId -and
+    (Get-AresProcessRole $_) -eq 'exec-server'})
+  $valid=$roots.Count -le 1 -and $executors.Count -le 1
+  if($executors.Count -eq 1) {
+    $valid=$valid -and $executors[0].SessionId -eq $owner.SessionId -and
+      (Get-AresProcessStartMilliseconds $executors[0].CreationDate) -ge (Get-AresProcessStartMilliseconds $owner.CreationDate)
+  }
+  $result=[pscustomobject]@{state='absent';kind='unknown';chain=$null;executor=$executors[0];executorValid=$valid}
+  if($chains.Count){$result.state='matched';$result.kind=$chains[0].kind;$result.chain=$chains[0]}
+  return $result
+}
+function Get-AresBinaryIdentity($Process,$Valid,$CandidatePath,$CandidateHash,$StockPath,$StockHash) {
+  $id=[ordered]@{identity='unexpected';path=$Process.ExecutablePath;sha256=$null;pid=$Process.ProcessId}
+  if(-not $Process){if($Valid){$id.identity='not-running'};return $id}
+  try {
+    if($id.path -notmatch '^[A-Za-z]:[\\/]'){return $id}
+    $id.sha256=(Get-FileHash -LiteralPath $id.path -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant()
+    if($Valid -and $id.path -ceq $CandidatePath -and $id.sha256 -ceq $CandidateHash){$id.identity='ares-candidate'}
+    elseif($Valid -and $id.path -ceq $StockPath -and $id.sha256 -ceq $StockHash){$id.identity='installed-stock'}
+  } catch {return $id}
+  return $id
+}
+function Get-AresExecutionIdentities($Observation,$CandidatePath,$CandidateHash,$StockPath,$StockHash) {
+  $known=$Observation.state -in @('matched','absent')
+  [ordered]@{
+    modelBackend=Get-AresBinaryIdentity $Observation.chain.backend $known $CandidatePath $CandidateHash $StockPath $StockHash
+    localExecutor=Get-AresBinaryIdentity $Observation.executor $Observation.executorValid $CandidatePath $CandidateHash $StockPath $StockHash
+  }
+}
+function Test-AresSameExecutor($First,$Second) {
+  if($First.executorValid -ne $Second.executorValid){return $false}
+  if(-not $First.executor){return -not $Second.executor}
+  return Test-AresProcessIdentity $First.executor $Second.executor
 }
 function Read-AresBackendObservation([string]$DesktopPath,[string]$CandidatePath,[string]$InstalledNativePath) {
   # Deliberately two known executable names, never arbitrary descendant traversal.

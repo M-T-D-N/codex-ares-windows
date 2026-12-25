@@ -11,6 +11,16 @@ export function normalizeEnvironment(source, {windows = process.platform === 'wi
   }
   return env;
 }
+// The evaluator and Desktop share storage settings, never CLI routing.
+export function withoutCliOverrides(base) {
+  return buildEnvironment(base, {}, {remove: Object.keys(base).filter(name =>
+    /^(CODEX_CLI_PATH|CODEX_TPP_LOCAL_EXECUTOR_CLI_PATH)$/i.test(name))});
+}
+export function desktopEnvironment(base, candidate, stock, overrides, options) {
+  return buildEnvironment(withoutCliOverrides(base), {
+    ...overrides, CODEX_CLI_PATH: candidate, CODEX_TPP_LOCAL_EXECUTOR_CLI_PATH: stock
+  }, options);
+}
 export function buildEnvironment(base, overrides = {}, {remove = [], prependPath = [], windows = process.platform === 'win32'} = {}) {
   if (typeof remove === 'string' || typeof prependPath === 'string') throw new TypeError('Environment operations require lists');
   const env = normalizeEnvironment(base, {windows});

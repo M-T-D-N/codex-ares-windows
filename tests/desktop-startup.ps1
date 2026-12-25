@@ -138,7 +138,10 @@ $script:fixtureRun=Join-Path $script:fixtureRoot 'run-fixture'
 New-Item -ItemType Directory -Path $script:fixtureRun | Out-Null
 $script:observedLauncher=[pscustomobject]@{ProcessId=90;ParentProcessId=80;CreationDate='2026-10-16T00:00:00.001Z';ExecutablePath=$script:fixtureNode;CommandLine='node src/launch.mjs --fixture';SessionId=$script:fixtureSession}
 $bindingPath=Join-Path $script:fixtureRoot 'binding.json'
-@{packageVersion='26.1218.6710.0';desktop=@{path=$script:fixtureDesktopPath;sha256=(Get-FileHash $script:fixtureDesktopPath).Hash.ToLowerInvariant()}} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $bindingPath -Encoding utf8
+$stock=Join-Path $script:fixtureRoot 'package/app/resources/codex.exe'
+New-Item -ItemType Directory -Path (Split-Path -Parent $stock) -Force | Out-Null
+[IO.File]::WriteAllText($stock,'stock')
+@{packageVersion='26.1218.6710.0';localExecutor=@{path=$stock;sha256=(Get-FileHash $stock).Hash.ToLowerInvariant()};desktop=@{path=$script:fixtureDesktopPath;sha256=(Get-FileHash $script:fixtureDesktopPath).Hash.ToLowerInvariant()}} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $bindingPath -Encoding utf8
 @{native=@{path='bundle/codex.exe';sha256=(Get-FileHash $script:fixtureNative).Hash.ToLowerInvariant()}} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $script:fixtureRoot 'bundle/candidate.json') -Encoding utf8
 function Get-AppxPackage {param($Name,$ErrorAction);[pscustomobject]@{InstallLocation=(Join-Path $script:fixtureRoot 'package');Version=[version]'26.1218.6710.0'}}
 $runReceipt=[ordered]@{status='starting';startedAt='2026-10-16T00:00:00Z';launchId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';statusPath=(Join-Path $script:fixtureRun 'status.json');bindingPath=$bindingPath;invocationId=$null;supervisor=@{pid=90;argv=@($script:fixtureNode,(Join-Path $script:fixtureRoot 'src/launch.mjs'))};manifestPath=(Join-Path $script:fixtureRoot 'bundle/candidate.json');desktop=@{pid=100};processIdentities=@($script:observedDesktop,$script:observedLauncher)}

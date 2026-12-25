@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {connect} from 'node:net';
 import {once} from 'node:events';
-import {normalizeEnvironment,buildEnvironment} from '../../src/common/environment.mjs';
+import {verifyBundle} from '../../scripts/verify-bundle.mjs';
+import {verifyLocalExecutor} from '../../src/launch.mjs';
+import {normalizeEnvironment,buildEnvironment,desktopEnvironment,withoutCliOverrides} from '../../src/common/environment.mjs';
 import {logEvent} from '../../src/common/logging.mjs';
 import {PilotBridge,frame} from '../../src/common/bridge.mjs';
 import {LunaAppServer} from '../../src/luna/app-server.mjs';
@@ -20,8 +22,8 @@ test('Windows child environment rejects conflicting aliases and normalizes befor
   assert.throws(()=>normalizeEnvironment({BAD:'a\0b'}),/Invalid/);
 });
 test('Luna evaluator construction needs no Jev credentials and removes inherited control routing',async()=>{
-  const e=new LunaAppServer({binary:'fixture.exe',cwd:'fixture',env:{PATH:'tools',CODEX_ARES_EXCLUDED_THREAD:'owner',CODEX_STEP_CONTROLLER_TOKEN:'private',CODEX_CLI_PATH:'parent',TYPESAFE_API_KEY:'fixture-only',TYPESAFE_API_KEY_FILE:'fixture-private-file'},spawnProcess:()=>{throw Error('No process expected');}});
-  assert.equal(e.env.CODEX_LUNA_EVALUATOR,'1');assert.equal(e.env.CODEX_ARES_EXCLUDED_THREAD,undefined);assert.equal(e.env.CODEX_STEP_CONTROLLER_TOKEN,undefined);assert.equal(e.env.CODEX_CLI_PATH,undefined);assert.equal(e.env.TYPESAFE_API_KEY,undefined);assert.equal(e.env.TYPESAFE_API_KEY_FILE,undefined);
+  const e=new LunaAppServer({binary:'fixture.exe',cwd:'fixture',env:{PATH:'tools',CODEX_ARES_EXCLUDED_THREAD:'owner',CODEX_STEP_CONTROLLER_TOKEN:'private',CODEX_CLI_PATH:'parent',CODEX_TPP_LOCAL_EXECUTOR_CLI_PATH:'dirty',TYPESAFE_API_KEY:'fixture-only',TYPESAFE_API_KEY_FILE:'fixture-private-file'},spawnProcess:()=>{throw Error('No process expected');}});
+  assert.equal(e.env.CODEX_LUNA_EVALUATOR,'1');assert.equal(e.env.CODEX_ARES_EXCLUDED_THREAD,undefined);assert.equal(e.env.CODEX_STEP_CONTROLLER_TOKEN,undefined);assert.equal(e.env.CODEX_CLI_PATH,undefined);assert.equal(e.env.CODEX_TPP_LOCAL_EXECUTOR_CLI_PATH,undefined);assert.equal(e.env.TYPESAFE_API_KEY,undefined);assert.equal(e.env.TYPESAFE_API_KEY_FILE,undefined);
   await e.close();
 });
 test('default event logs omit bodies, errors, identity, diagnostic state and judgment reason',()=>{
@@ -107,7 +109,7 @@ function bundleFixture(t,{writeRecord=true,missingBinary=null}={}){
     writeFileSync(join(dir,'patches/codex/base-files.json'),JSON.stringify({'codex-rs/Cargo.lock':{mode:'100644',sha256:sha(cargoLock)}}));
     writeFileSync(join(dir,'patches/codex/modified-files.json'),JSON.stringify({files:{}}));
     const companions=['codex-code-mode-host.exe','codex-command-runner.exe','codex-windows-sandbox-setup.exe','codex-windows-sandbox-service.exe'];
-    const lock={nativeVersion:'codex-cli fixture',commit:'fixture-upstream',patch:{sha256:sha(patch)},
+    const lock={nativeVersion:'codex-cli 0.180.0',commit:'fixture-upstream',patch:{sha256:sha(patch)},
       sourcePreparation:{sourceContentSha256:sha('codex-rs/Cargo.lock\0'+sha(cargoLock)+'\n'),nativeFileCount:1},
       build:{rustcVersion:'rustc fixture',cargoVersion:'cargo fixture',target:'x86_64-pc-windows-msvc',profile:'dev',jobs:2,cargoIncremental:'0',cargoLockSha256:sha(cargoLock)},
       companions:companions.map(name=>({name})),
@@ -200,4 +202,63 @@ for(const when of ['immediate','before manifest'])test('bundle rechecks copied b
  writeFileSync(preload,`const fs=require('node:fs/promises');const path=require('node:path');const original=fs.copyFile;fs.copyFile=async(from,to)=>{await original(from,to);if(to.endsWith(${JSON.stringify(when==='immediate'?'codex.exe':'codex-windows-sandbox-service.exe')}))await fs.writeFile(path.join(path.dirname(to),'codex.exe'),'corrupted copy');};require('node:module').syncBuiltinESMExports();`);
  const result=f.run(preload);assert.equal(result.error,undefined);assert.notEqual(result.status,0,result.stdout);assert.match(result.stderr,/Copied native file/);
  assert.equal(existsSync(join(f.dir,'bundle/candidate.json')),false);assert.equal(existsSync(join(f.dir,'bundle/codex.exe')),true,'partial copied evidence is preserved');
+});
+
+test('only Desktop gets both verified CLI routes even with stale inherited values',()=>{
+  const base={CODEX_CLI_PATH:'wrong',CODEX_TPP_LOCAL_EXECUTOR_CLI_PATH:'stale',OTHER:'keep'};
+  assert.deepEqual({...withoutCliOverrides(base)},{OTHER:'keep'});
+  const desktop=desktopEnvironment(base,'candidate','official',{TOKEN:'desktop-only'});
+  assert.equal(desktop.CODEX_CLI_PATH,'candidate');
+  assert.equal(desktop.CODEX_TPP_LOCAL_EXECUTOR_CLI_PATH,'official');
+  assert.equal(base.CODEX_TPP_LOCAL_EXECUTOR_CLI_PATH,'stale');
+  assert.deepEqual({...withoutCliOverrides({codex_cli_path:'stale',codex_tpp_local_executor_cli_path:'bad'})},{});
+});
+
+test('Local Work binds exact package path and locked bytes before startup',async t=>{
+  const {dir}=bundleFixture(t);
+  const path=join(dir,'resources','codex.exe');
+  const sha256=createHash('sha256').update('official').digest('hex');
+  const baseline={packageVersion:'6710',desktopNativeSha256:sha256};
+  const binding={desktop:{path:join(dir,'ChatGPT.exe')},packageVersion:'6710',localExecutor:{path,sha256}};
+  await assert.rejects(verifyLocalExecutor(binding,baseline),{code:'ENOENT'});
+  mkdirSync(join(dir,'resources'));writeFileSync(path,'official');
+  assert.deepEqual(await verifyLocalExecutor(binding,baseline),binding.localExecutor);
+  await assert.rejects(verifyLocalExecutor({...binding,localExecutor:null},baseline),/path or package/);
+  await assert.rejects(verifyLocalExecutor({...binding,localExecutor:{path:join(dir,'codex.exe'),sha256}},baseline),/path or package/);
+  await assert.rejects(verifyLocalExecutor(binding,{...baseline,desktopNativeSha256:'0'.repeat(64)}),/locked Desktop/);
+  writeFileSync(path,'replaced');
+  await assert.rejects(verifyLocalExecutor(binding,baseline),/executable changed/);
+});
+
+test('doctor distinguishes an absent bundle from required verification',async t=>{
+  const f=bundleFixture(t);
+  assert.equal((await verifyBundle(f.dir,f.lock,false)).bundle,'not_built');
+  await assert.rejects(verifyBundle(f.dir,f.lock,true),/Required bundle/);
+});
+
+test('doctor verifies all five hashes and only runs the verified CLI for --version',async t=>{
+  const f=bundleFixture(t),built=f.run();assert.equal(built.status,0,built.stderr);
+  const result=await verifyBundle(f.dir,f.lock,true,(path,args)=>{
+    assert.equal(path,join(f.dir,'bundle','codex.exe'));assert.deepEqual(args,['--version']);
+    return f.lock.nativeVersion;
+  });
+  assert.equal(result.bundle,'verified');
+  await assert.rejects(verifyBundle(f.dir,f.lock,true,()=> 'wrong version'),/Native version/);
+});
+
+for(const [label,change] of Object.entries({
+  count:m=>m.companions.pop(),
+  duplicate:m=>m.companions[0]=m.companions[1],
+  escape:m=>m.native.path='bundle/../codex.exe',
+  renamed:m=>m.companions[0].path='bundle/renamed.exe',
+  fingerprint:m=>m.nativeBuild.binaries[1].sha256='0'.repeat(64),
+  bytes:(m,dir)=>writeFileSync(join(dir,m.companions[2].path),'changed'),
+  extra:(m,dir)=>writeFileSync(join(dir,'bundle','extra.exe'),'extra')
+}))test('required bundle rejects '+label+' before execution',async t=>{
+  const f=bundleFixture(t),built=f.run();assert.equal(built.status,0,built.stderr);
+  const file=join(f.dir,'bundle/candidate.json'),manifest=JSON.parse(readFileSync(file));
+  change(manifest,f.dir);writeFileSync(file,JSON.stringify(manifest));
+  let executed=false;
+  await assert.rejects(verifyBundle(f.dir,f.lock,true,()=>{executed=true;return f.lock.nativeVersion;}));
+  assert.equal(executed,false);
 });

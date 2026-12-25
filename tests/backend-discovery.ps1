@@ -105,7 +105,8 @@ try {
   $manifestPath=Join-Path $fixture 'bundle/candidate.json'
   $manifest | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $manifestPath -Encoding utf8
   $proofPath=Join-Path $fixture 'build/desktop-protocol/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/proof.json'
-  @{manifestSha256=(Get-FileHash $manifestPath).Hash.ToLowerInvariant()} | ConvertTo-Json | Set-Content -LiteralPath $proofPath -Encoding utf8
+  $stockBinding=@{path=$stockPath;sha256=(Get-FileHash $stockPath).Hash.ToLowerInvariant()}
+  @{desktopNative=$stockBinding;manifestSha256=(Get-FileHash $manifestPath).Hash.ToLowerInvariant()} | ConvertTo-Json | Set-Content -LiteralPath $proofPath -Encoding utf8
   @{schema=1;path='build/desktop-protocol/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/proof.json';sha256=(Get-FileHash $proofPath).Hash.ToLowerInvariant()} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $fixture 'bundle/protocol-binding.json') -Encoding utf8
   $root=Process 10 9 $desktopPath '' 1;$middle=Process 11 10 $desktopPath '--type=utility --utility-sub-type=node.mojom.NodeService' 2
   $backend=Process 12 11 $candidatePath 'app-server' 3
@@ -132,6 +133,29 @@ try {
     return $item
   }
   $statusFile=Join-Path $fixture 'scripts/status.ps1'
+  $executor=Process 13 10 $stockPath '-c feature=true exec-server' 3
+  $executor.SessionId=$testSession
+  $global:AresBackendTestState.rows=@($root,$middle,$backend,$executor)
+  $dual=& $statusFile | ConvertFrom-Json
+  Check ($dual.modelBackend.identity -eq 'ares-candidate' -and $dual.modelBackend.sha256 -eq $manifest.native.sha256) 'model hash and role'
+  Check ($dual.localExecutor.identity -eq 'installed-stock' -and $dual.localExecutor.path -ceq $stockPath -and $dual.localExecutor.sha256 -eq $stockBinding.sha256) 'direct Local Work stock CLI'
+  Check $dual.registeredCoreSuppressedByCliOverride 'override limitation is visible'
+  [IO.File]::AppendAllText($stockPath,'changed')
+  $changed=& $statusFile | ConvertFrom-Json
+  Check ($changed.localExecutor.identity -eq 'unexpected' -and -not $changed.operationalBackendEligible) 'stock digest drift blocks eligibility'
+  [IO.File]::WriteAllText($stockPath,'synthetic package/app/resources/codex.exe')
+  $executor.ParentProcessId=11
+  Check ((& $statusFile | ConvertFrom-Json).localExecutor.identity -eq 'not-running') 'indirect child excluded'
+  $executor.ParentProcessId=10
+  $executor.SessionId++
+  Check ((Observe $global:AresBackendTestState.rows).executorValid -eq $false) 'wrong executor session rejected'
+  $executor.SessionId=$testSession
+  $twin=Clone $executor;$twin.ProcessId=14
+  Check (-not (Observe @($root,$middle,$backend,$executor,$twin)).executorValid) 'ambiguous executors fail closed'
+  $global:AresBackendTestState.rows=@($root,$executor)
+  $only=& $statusFile | ConvertFrom-Json
+  Check ($only.modelBackend.identity -eq 'not-running' -and $only.localExecutor.identity -eq 'installed-stock') 'executor observed independently'
+  $global:AresBackendTestState.rows=@($root,$middle,$backend)
   Check ((Observe $global:AresBackendTestState.rows).state -eq 'matched') 'fixture census is structurally matched before status'
   $result=& $statusFile | ConvertFrom-Json
   Check ($result.backendKind -eq 'candidate' -and -not $result.candidateVerified -and $result.stateFreshness -eq 'unobserved') ('no receipt reports live candidate without acceptance: '+($result | ConvertTo-Json -Compress))
@@ -141,7 +165,7 @@ try {
   Check ($result.backendKind -eq 'installed-stock' -and -not $result.candidateVerified) 'no receipt reports installed stock'
   $global:AresBackendTestState.rows[2]=$backend
   $bindingPath=Join-Path $fixture 'binding.json'
-  $binding=@{packageVersion='26.1218.6710.0';desktop=@{path=$desktopPath;sha256=(Get-FileHash $desktopPath).Hash.ToLowerInvariant()}}
+  $binding=@{localExecutor=$stockBinding;packageVersion='26.1218.6710.0';desktop=@{path=$desktopPath;sha256=(Get-FileHash $desktopPath).Hash.ToLowerInvariant()}}
   $binding | ConvertTo-Json | Set-Content $bindingPath -Encoding utf8
   $runDir=Join-Path $fixture 'run-fixture';$receiptPath=Join-Path $runDir 'run.json';$statusPath=Join-Path $runDir 'status.json'
   $receipt=[pscustomobject]@{status='starting';startedAt='2026-12-01T00:00:04Z';manifestPath=$manifestPath;bindingPath=$bindingPath;invocationId=('a'*32);launchId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';statusPath=$statusPath;
@@ -221,6 +245,15 @@ try {
   Invoke-Expression $function.Extent.Text
   $launch=[pscustomobject]@{status='candidate_backend_verified';invocationId=('a'*32);desktop=$root;middle=$middle;backend=$backend;runDir=$runDir}
   Confirm-AresLaunchIdentity $launch $fixture $candidatePath $desktopPath
+  $global:AresBackendTestState.rows=@($root,$middle,$backend,$executor)
+  Confirm-AresLaunchIdentity $launch $fixture $candidatePath $desktopPath
+  Check ($launch.modelBackend.identity -ceq 'ares-candidate' -and $launch.localExecutor.identity -ceq 'installed-stock') 'start records both verified executables'
+  $wrong=Process 14 10 $candidatePath 'exec-server' 3
+  $wrong.SessionId=$testSession
+  $global:AresBackendTestState.rows=@($root,$middle,$backend,$wrong)
+  $rejected=$false;try{Confirm-AresLaunchIdentity $launch $fixture $candidatePath $desktopPath}catch{$rejected=$_.Exception.Message -match 'unexpected model or Local Work'}
+  Check $rejected 'Ares is not accepted as the official executor'
+  $global:AresBackendTestState.rows=@($root,$middle,$backend)
   Check $true 'start completion accepts exact NodeService chain with current receipt'
   $direct=Clone $backend;$direct.ParentProcessId=10
   $global:AresBackendTestState.rows=@($root,$direct)

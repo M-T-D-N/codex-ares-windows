@@ -151,20 +151,38 @@ export function validateAresFeatureSupport(output) {
   }
 }
 export async function spawnAresDesktop({binary, desktopPath, env, services, record,
-  flushEvents, executeNative = execute, spawnChild = spawnDesktop}) {
+  flushEvents, checkStock, executeNative = execute, spawnChild = spawnDesktop}) {
+  let featuresReady = false;
   try {
     const result = await executeNative(binary, ['features', 'list'], {env, windowsHide: true, timeout: 15000});
     validateAresFeatureSupport(result.stdout);
+    featuresReady = true;
+    const stock = await checkStock();
+    assert(stock.path && env.CODEX_TPP_LOCAL_EXECUTOR_CLI_PATH === stock.path && env.CODEX_CLI_PATH === binary);
   } catch {
     let cleanupConfirmed = true;
     try { await services.close(); } catch { cleanupConfirmed = false; }
-    record({type: 'startup_features_rejected', category: 'ares_feature_prerequisite', cleanupConfirmed});
+    record(featuresReady
+      ? {type: 'startup_executor_rejected', category: 'local_work_binding', cleanupConfirmed}
+      : {type: 'startup_features_rejected', category: 'ares_feature_prerequisite', cleanupConfirmed});
     try { await flushEvents(); } catch { /* Preserve failure; no Desktop can start. */ }
+    if (featuresReady) throw new Error('Local Work executable binding changed. No Desktop was started.');
     throw new Error('Ares native generation features are unavailable or disabled. No Desktop was started.');
   }
   return spawnChild(desktopPath, [], env);
 }
-export async function launch({trialStatus = null, executeNative = execute} = {}) {
+export async function verifyLocalExecutor(binding, baseline, hashFile = digest) {
+  const stock = binding.localExecutor;
+  const expected = join(dirname(binding.desktop.path), 'resources', 'codex.exe');
+  assert(isAbsolute(expected) && stock?.path === expected && binding.packageVersion === baseline.packageVersion,
+    'Local Work executable path or package changed');
+  assert(/^[a-f0-9]{64}$/.test(stock.sha256) && stock.sha256 === baseline.desktopNativeSha256,
+    'Local Work executable differs from locked Desktop');
+  assert((await lstat(expected)).isFile() && (await realpath(expected)).toLowerCase() === expected.toLowerCase()
+    && await hashFile(expected) === stock.sha256, 'Local Work executable changed');
+  return stock;
+}
+export async function launch({trialStatus = null, executeNative = execute, hashStock = digest} = {}) {
   const {values} = parseArgs({options: {
     manifest: {type: 'string'}, 'desktop-binding': {type: 'string'},
     'run-dir': {type: 'string'}, activate: {type: 'boolean', default: false},
@@ -201,9 +219,11 @@ export async function launch({trialStatus = null, executeNative = execute} = {})
   if (binding.packageName !== 'OpenAI.Codex' || !binding.registeredForCurrentUser ||
       await digest(binding.desktop.path) !== binding.desktop.sha256)
     throw new Error('Registered Desktop binding changed. Run scripts/start.ps1 again.');
+  const checkStock = () => verifyLocalExecutor(binding, lock.desktop.sourceProtocolBaseline, hashStock);
+  const localExecutor = await checkStock();
   // Local helpers execute only after the exact inventory, bytes and Desktop binding pass.
   await recheckRuntime();
-  const [{storageEnvironment,validateStorageReadback},{logEvent},{buildEnvironment}]=await Promise.all([
+  const [{storageEnvironment,validateStorageReadback},{logEvent},{desktopEnvironment,withoutCliOverrides}]=await Promise.all([
     import('./common/storage-roots.mjs'),import('./common/logging.mjs'),import('./common/environment.mjs')
   ]);
   await configureRuntimeTemp(taskRoot);
@@ -211,7 +231,7 @@ export async function launch({trialStatus = null, executeNative = execute} = {})
   if (version !== manifest.native.version) throw new Error('Candidate native version mismatch.');
   const startupHelp = await executeNative(manifest.native.path, ['app-server', '--help'], {windowsHide: true, timeout: 10000});
   validateStartupConfigSupport(startupHelp.stdout);
-  const storageEnv=storageEnvironment(manifest,process.env);
+  const storageEnv=withoutCliOverrides(storageEnvironment(manifest,process.env));
   if(manifest.runtimeStorageRoots!==undefined){
     const roots=await executeNative(manifest.native.path,['app-server','--print-startup-config','--include-storage-roots'],
       {env:storageEnv,windowsHide:true,timeout:30000});
@@ -219,7 +239,7 @@ export async function launch({trialStatus = null, executeNative = execute} = {})
   }
   if (!values.activate) {
     console.log(JSON.stringify({status: 'preflight_only', version, artifactsChecked: artifactCount,
-      desktopVersion: binding.packageVersion, startupConfigSupported: true, desktopStarted: false}));
+      desktopVersion: binding.packageVersion, localExecutor, registeredCoreSuppressedByCliOverride: true, startupConfigSupported: true, desktopStarted: false}));
     return;
   }
   const ps = (await execute('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
@@ -258,15 +278,14 @@ export async function launch({trialStatus = null, executeNative = execute} = {})
   const launchId = randomUUID();
   const services = await startServices({binary: manifest.native.path, evaluatorCwd, token, launchId, record,env:storageEnv,
     configRevision: manifest.sourceIdentitySha256});
-  const env = buildEnvironment(storageEnv, {
-    CODEX_CLI_PATH: manifest.native.path,
+  const env = desktopEnvironment(storageEnv, manifest.native.path, localExecutor.path, {
     CODEX_STEP_CONTROLLER_LAUNCH_ID: launchId,
     CODEX_STEP_CONTROLLER_TCP: '127.0.0.1:' + services.bridge.address.port,
     CODEX_STEP_CONTROLLER_TOKEN: token, CODEX_STEP_CONTROLLER_PILOT_MARKER: marker,
     CODEX_STEP_CONTROLLER_TRACE_PATH: nativeTracePath, CODEX_STEP_CONTROLLER_ADVICE_MODE: 'luna-continuous-1'
   }, {remove: ['CODEX_STEP_CONTROLLER_ADVICE_MODE', 'CODEX_STEP_CONTROLLER_PILOT_MARKER', 'CODEX_LUNA_EVALUATOR', 'CODEX_JEV_MAIN_ROUTES']});
   const app = await spawnAresDesktop({binary: manifest.native.path, desktopPath: binding.desktop.path,
-    env, services, record, flushEvents: () => eventWrites, executeNative});
+    env, services, record, flushEvents: () => eventWrites, executeNative, checkStock});
   const appEnded = new Promise(resolve => {
     app.once('error', () => resolve({reason: 'desktop_start_error', code: 1}));
     app.once('exit', code => resolve({reason: 'desktop_exit', code}));
@@ -278,6 +297,7 @@ export async function launch({trialStatus = null, executeNative = execute} = {})
   catch (error) {failures.push({time: new Date().toISOString(), phase: 'identity_query', category: error.code ?? 'UNKNOWN'});}
   const receipt = {schema: 1, mode: 'explicit-model-route', status: 'starting', marker, version,
     launchId,invocationId:values['invocation-id'],
+    localExecutor, registeredCoreSuppressedByCliOverride: true,
     manifestPath, bindingPath, eventPath, nativeTracePath, statusPath,
     supervisor: {pid: process.pid, parentPid: process.ppid, argv: process.argv},
     desktop: {pid: app.pid, path: binding.desktop.path}, processIdentities: identities ? JSON.parse(identities) : [],

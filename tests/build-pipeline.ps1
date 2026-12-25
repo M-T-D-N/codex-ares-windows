@@ -23,6 +23,8 @@ function Invoke-FixtureRust {
 function Invoke-FixtureCargo {
  $global:LASTEXITCODE=0
  if($args[0] -eq '--version'){$global:fixturefixed.build.cargoVersion;return}
+ if($env:CARGO_HOME -ne (Join-Path $Root 'cargo') -or $env:RUSTUP_HOME -ne (Join-Path $Root 'rustup') -or
+    $env:CARGO_TARGET_DIR -ne (Join-Path $Root 'target')){throw 'Build escaped isolated caches'}
  if($env:CARGO_INCREMENTAL -ne '0'){throw 'Incremental setting changed'}
  $global:fixturecargoCalls++;$stage=if($global:fixturecargoCalls -eq 1){'cli'}else{'companions'};Add-Trace $stage
  if($global:fixturecase -eq $stage){$global:LASTEXITCODE=31;return}
@@ -35,15 +37,18 @@ function Invoke-FixtureCargo {
 function node {
  $global:LASTEXITCODE=0;$file=[IO.Path]::GetFileName($args[0])
  $stage=switch($file){'setup-native.mjs'{'restore'} 'verify-native-source.mjs'{'source'} 'bundle.mjs'{'bundle'} 'verify-desktop-protocol.mjs'{'contract'} 'doctor.mjs'{'doctor'} default{throw ('Unexpected Node invocation '+$file)}}
+ if($stage -eq 'doctor' -and $args[1] -cne '--require-bundle'){throw 'Required bundle not enforced'}
  Add-Trace $stage
  if($stage -eq 'source'){$global:fixturesourceCalls++}
  if($global:fixturecase -eq 'lock-after' -and $stage -eq 'source' -and $global:fixturesourceCalls -eq 2){[IO.File]::AppendAllText((Join-Path $Root 'patches/codex/upstream.lock.json'),"`n")}
  if($stage -eq 'bundle'){New-Item -ItemType Directory -Path (Join-Path $Root 'bundle') -Force|Out-Null;[IO.File]::WriteAllText((Join-Path $Root 'bundle/partial-fixture'),'preserved')}
  if($global:fixturecase -eq $stage -or ($global:fixturecase -eq 'source-after' -and $stage -eq 'source' -and $global:fixturesourceCalls -eq 2)){$global:LASTEXITCODE=32}
 }
-function npm {Add-Trace 'npm';$global:LASTEXITCODE=0;if($global:fixturecase -eq 'npm'){$global:LASTEXITCODE=33}}
+function npm {if($args[-1] -ne (Join-Path $Root 'npm')){throw 'npm cache mismatch'};Add-Trace 'npm';$global:LASTEXITCODE=0;if($global:fixturecase -eq 'npm'){$global:LASTEXITCODE=33}}
 function Get-AppxPackage {param($Name) [pscustomobject]@{Version=[version]'26.1021.3705.0';InstallLocation=(Join-Path $Root 'installed')}}
 function Get-CimInstance {param($ClassName,$Filter) [pscustomobject]@{ProcessId=$PID;ParentProcessId=0;CreationDate=[datetime]::UtcNow;CommandLine='synthetic build wrapper';ExecutablePath='fixture'}}
+$env:RUSTUP_HOME=Join-Path $Root 'rustup';$env:npm_config_cache=Join-Path $Root 'npm'
+$env:CARGO_TARGET_DIR=Join-Path $Root 'target'
 $env:VSCMD_ARG_TGT_ARCH='x64';$env:CARGO_HOME=Join-Path $Root 'cargo';$global:LASTEXITCODE=0
 $foreignRecord=Join-Path $Root 'target/build-result.json'
 [IO.File]::WriteAllText($foreignRecord,'{"schema":1,"captures":[{"id":"preserved-collector-evidence"}]}')
@@ -53,10 +58,11 @@ try {
  if($Case -eq 'skip-bundle'){
   & (Join-Path $Root 'scripts/build-native.ps1') -SourceDir (Join-Path $Root 'source') -TargetDir (Join-Path $Root 'target') -IncludeCompanions -Offline -SkipBundle *> (Join-Path $Root 'output.txt')
  }else{
-  & (Join-Path $Root 'scripts/setup.ps1') -SourceDir (Join-Path $Root 'source') -TargetDir (Join-Path $Root 'target') -Offline -BuildOnly:($Case -eq 'build-only') *> (Join-Path $Root 'output.txt')
+  & (Join-Path $Root 'scripts/setup.ps1') -SourceDir (Join-Path $Root 'source') -Offline -RestoreOnly:($Case -eq 'restore-only') -BuildOnly:($Case -eq 'build-only') *> (Join-Path $Root 'output.txt')
  }
  if($LASTEXITCODE -ne 0){$errorText='exit '+$LASTEXITCODE}
 } catch {$errorText=$_.Exception.Message+" | "+$_.ScriptStackTrace}
 $recordPath=Join-Path $Root 'target/ares-native-build.json'
 $record=if(Test-Path -LiteralPath $recordPath){Get-Content -Raw -LiteralPath $recordPath|ConvertFrom-Json}else{$null}
-[pscustomobject]@{case=$Case;trace=@($global:fixturetrace);error=$errorText;build=$record;foreignBuildRecordPreserved=((Get-FileHash -LiteralPath $foreignRecord -Algorithm SHA256).Hash -ceq $foreignHash);partialBundlePreserved=(Test-Path -LiteralPath (Join-Path $Root 'bundle/partial-fixture'));modelCalls=0;desktopStarted=$false}|ConvertTo-Json -Depth 12 -Compress
+$out=Get-Content -LiteralPath (Join-Path $Root 'output.txt') -Raw
+[pscustomobject]@{output=[string]$out;case=$Case;trace=@($global:fixturetrace);error=$errorText;build=$record;foreignBuildRecordPreserved=((Get-FileHash -LiteralPath $foreignRecord -Algorithm SHA256).Hash -ceq $foreignHash);partialBundlePreserved=(Test-Path -LiteralPath (Join-Path $Root 'bundle/partial-fixture'));modelCalls=0;desktopStarted=$false}|ConvertTo-Json -Depth 12 -Compress

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "selfExcludedFromHashes": true,
-  "sourceFileCountIncludingManifest": 115,
+  "sourceFileCountIncludingManifest": 116,
   "pilotDocument": "docs/pilot-results.md",
   "pilotDataOrReplayHarnessIncluded": false,
   "nativeBase": "cc8ab2ea5654c15673ca3095fee461c88429a0c3",
@@ -9,8 +9,8 @@
   "nativeSourceContentSha256": "234786d00db3c1854bea32dbbc5ab339ed51742879bc7e0300fecdbc3fdad422",
   "runtimeDependencies": "Pinned gpt-tokenizer installed by setup; no dependency tree distributed",
   "binaryDistribution": false,
-  "qualification": "Preview.7 maintenance correction. Local Windows tests with simulated providers. The live Desktop trial belongs to preview.6. No fresh PC trial or independent line-by-line native patch audit. See docs/validation.md.",
-  "sourceSnapshotSha256": "322f576646d1e1bdb176248187aa3203d508468d36ff57ea8304ad53de8c6e65",
+  "qualification": "Gate 2 candidate based on preview.7 for Desktop 26.1218.6710.0. Local simulated regression only. A CLI override suppresses Registered Core. Live Desktop, Local Work, model trials and clean build are not attested by this snapshot.",
+  "sourceSnapshotSha256": "32c729a11901cce3c3fe26cca8727bab31c7221b63e020731c7ecd5905551769",
   "sourceSnapshotMethod": "sha256(sorted POSIX path + NUL + file sha256 + LF), excludes publication manifest",
   "files": [
     {
@@ -25,8 +25,8 @@
     },
     {
       "path": ".github/workflows/build-windows.yml",
-      "bytes": 545,
-      "sha256": "627703196a562b1588f0417bdfc6bc1ae0944faff799d62b14982796ccfb3a2c"
+      "bytes": 2851,
+      "sha256": "c1cb0a4f321547bab2b49a4eb3c6a2e17eb65a0e149096e78494caca764877fd"
     },
     {
       "path": ".github/workflows/test.yml",
@@ -280,13 +280,13 @@
     },
     {
       "path": "scripts/backend-discovery.ps1",
-      "bytes": 11478,
-      "sha256": "cf1aefb83df011a88df57180cdbe32365d4ab09616a936177bbaac5f4fcb1ad5"
+      "bytes": 13621,
+      "sha256": "7da25e49763e4ae6f59c31be3ddf7ba04fa0a6a9aeece079e2067954618ba342"
     },
     {
       "path": "scripts/build-native.ps1",
-      "bytes": 7910,
-      "sha256": "d77c83676b651bd87d9d6faf240b8e6b00848e91578f384f40ef294ff065f869"
+      "bytes": 9053,
+      "sha256": "aa0b1f081966643d8adf4cdc2d7981e9b7983e91c57c885199258131185c9d57"
     },
     {
       "path": "scripts/bundle.mjs",
@@ -300,13 +300,13 @@
     },
     {
       "path": "scripts/doctor.mjs",
-      "bytes": 1856,
-      "sha256": "e238fe51880cdbe8ce5fa327e67efbdf6fcb8c9a3793eef9caeb17d489097103"
+      "bytes": 1341,
+      "sha256": "680b11b81497eafbecb86170a15ce38a1b03cfb12318ff2832f6287d8939d334"
     },
     {
       "path": "scripts/doctor.ps1",
-      "bytes": 95,
-      "sha256": "ed5b4a685bcdaf754c8397532034039bebecf0c7da29a16b8a4b62b9ef788ac1"
+      "bytes": 101,
+      "sha256": "1e31810ad40ad916d773fe65b4a635beb16f48808cc163424ad5390cf90ecb35"
     },
     {
       "path": "scripts/prepare-v8.ps1",
@@ -325,8 +325,8 @@
     },
     {
       "path": "scripts/setup.ps1",
-      "bytes": 2960,
-      "sha256": "052eeef1298f47050915f34b7789baa71c9ce04faa69b1c9514b56eb7c163cc9"
+      "bytes": 4037,
+      "sha256": "f766b70edd08e0bd66f9c86a15571b41a687d8d742d594707776cc6edc78eab1"
     },
     {
       "path": "scripts/source-line-endings.mjs",
@@ -335,13 +335,18 @@
     },
     {
       "path": "scripts/start.ps1",
-      "bytes": 28164,
-      "sha256": "35c505c941d5e116b51607b8b3a9cd2adefa2193f9f8580281619a74de23aac6"
+      "bytes": 29660,
+      "sha256": "b24fdc8e82de018759ccfb5d042bc8ce051e8b4a97df5c39d7d728a5880969d9"
     },
     {
       "path": "scripts/status.ps1",
-      "bytes": 8717,
-      "sha256": "f45bd31a1f3d9a0fe7a6dae900d911671753944c63b94bd79b19223f44d9923f"
+      "bytes": 9514,
+      "sha256": "b22fd56d564b59c2072a5127d79800e0483ae04f7bdfca90cbc88f33d9c4602b"
+    },
+    {
+      "path": "scripts/verify-bundle.mjs",
+      "bytes": 2521,
+      "sha256": "a6c94054bac30e3c415ab6057b126b67409aef4f878241cfaeec569377c933d2"
     },
     {
       "path": "scripts/verify-desktop-protocol.mjs",
@@ -365,8 +370,8 @@
     },
     {
       "path": "src/common/environment.mjs",
-      "bytes": 1672,
-      "sha256": "543ee978b5ecdb5a81d281f0af3b079be3537602e8889f1c0a670f33825ef278"
+      "bytes": 2182,
+      "sha256": "fa2b0e9af946d4b27fa34a9b378aa87a96a2f1c81ac54728ef64a33b0ae62de0"
     },
     {
       "path": "src/common/evidence.mjs",
@@ -390,13 +395,13 @@
     },
     {
       "path": "src/launch.mjs",
-      "bytes": 20788,
-      "sha256": "83369e90fe9dc00c90eada1a3bd912c261b8083ee8b57e5eddff9b81f0331bd4"
+      "bytes": 22316,
+      "sha256": "c4ed7223700e28d9e329fed25424b4324ff43d0385147ad07b8f976e7b70a873"
     },
     {
       "path": "src/luna/app-server.mjs",
-      "bytes": 28607,
-      "sha256": "23dd042e4c5a1dfae9cf5d8a41d86104322628e3c8cfdedc991ad3a95deac440"
+      "bytes": 28641,
+      "sha256": "18076e2cd06e53deacdbfb9147e9903450d11582fd8387c80a71677071031f9f"
     },
     {
       "path": "src/luna/continuous.mjs",
@@ -430,18 +435,18 @@
     },
     {
       "path": "tests/backend-discovery.ps1",
-      "bytes": 23388,
-      "sha256": "14c1569c75086f83a2df333a1eaba8ef0d0861817eaf589fe1702109ce0832d7"
+      "bytes": 26063,
+      "sha256": "6b8ab0f88d86fdf8a28b6614f7f84dc3467edece47557d06cd21345a1945a751"
     },
     {
       "path": "tests/build-pipeline.ps1",
-      "bytes": 5650,
-      "sha256": "569cdc328d6df843b65cc2bfda01c469142c736d08fd0a17fec7529607708856"
+      "bytes": 6245,
+      "sha256": "1853ca2be23c98810d3455a7ad6db93290d77c0d7cd9078b7b0e8b9f662831cc"
     },
     {
       "path": "tests/desktop-startup.ps1",
-      "bytes": 40823,
-      "sha256": "d5a514ee98c57668febefa344791d1c8e5bea9d87ff42d785ca42e5553a1e2ae"
+      "bytes": 41097,
+      "sha256": "cab8df5684efa45090528d7751849fe43242bbd38dd2bfd73c81f9b0175e6a6b"
     },
     {
       "path": "tests/luna-capacity-live.mjs",
@@ -470,8 +475,8 @@
     },
     {
       "path": "tests/unit/ares-feature-start.test.mjs",
-      "bytes": 2741,
-      "sha256": "94abfded826e71b78d949e49c40fe52fd910c0088bbd14b5f4547b8ff051fbf2"
+      "bytes": 3649,
+      "sha256": "b4b7316d381a5e43e0403b3ad5b0deb8b56c5c04e4a01f0f8a442e81b8e1c8cb"
     },
     {
       "path": "tests/unit/backend-discovery.test.mjs",
@@ -480,8 +485,8 @@
     },
     {
       "path": "tests/unit/build-pipeline.test.mjs",
-      "bytes": 3735,
-      "sha256": "fdc221c8880af52b8137d8357c2e1b3e4a880f95067c45cd657f9ba443fb448a"
+      "bytes": 4011,
+      "sha256": "3e15b52477afa8eac883304b136954e42f279206c0864a0bb8fff91eeafa89af"
     },
     {
       "path": "tests/unit/capability.test.mjs",
@@ -550,8 +555,8 @@
     },
     {
       "path": "tests/unit/packaging.test.mjs",
-      "bytes": 18411,
-      "sha256": "fc82c2785f6aeba3100729c72c2aa99036970ba65cac903ca389d06cc6d0d56a"
+      "bytes": 22161,
+      "sha256": "63d55b9a34da6c1dc4998c62cde6719330a5c3f27fdccbe280faeaa54a611096"
     },
     {
       "path": "tests/unit/selection.test.mjs",
@@ -570,8 +575,8 @@
     },
     {
       "path": "tests/unit/startup-contract.test.mjs",
-      "bytes": 6977,
-      "sha256": "789370d36dad2e7c160e984e726fe3ef324784fa20942799d607799f2825f2d0"
+      "bytes": 7470,
+      "sha256": "1af3c36b6f118f307f263d214e5a9565364e40bb65ab9c94bc267ff315a6d7b3"
     },
     {
       "path": "tests/unit/status.test.mjs",

@@ -63,13 +63,18 @@ for (const outcome of ['supported', 'missing-flag', 'help-failure', 'version-fai
         const desktop = await entries('synthetic-desktop.exe');
         desktop.path=join(root,desktop.path);
         const lock=JSON.parse(await readFile(join(root,'patches/codex/upstream.lock.json'),'utf8'));
+        const baseline=lock.desktop.sourceProtocolBaseline;
+        await mkdir(join(fixture,'resources'));
+        const localExecutor={path:join(fixture,'resources','codex.exe'),sha256:baseline.desktopNativeSha256};
+        await writeFile(localExecutor.path,'synthetic official executable');
+        const hashStock=async path=>{assert.equal(path,localExecutor.path);return localExecutor.sha256;};
         const sidecar=await Promise.all(lock.runtimeSourceFiles.map(async path=>({path,sha256:sha(await readFile(join(root,path)))})));
         const manifestPath = join(fixture, 'candidate.json');
         const bindingPath = join(fixture, 'binding.json');
         await writeFile(manifestPath, JSON.stringify({native, companions,
           sidecar, runtimeDependencies: [], statusServicePath: 'src/selection/services.mjs'}), {flag: 'wx'});
         await writeFile(bindingPath, JSON.stringify({packageName: 'OpenAI.Codex',
-          registeredForCurrentUser: true, packageVersion: 'synthetic-desktop-version', desktop}), {flag: 'wx'});
+          registeredForCurrentUser: true, packageVersion: baseline.packageVersion, desktop, localExecutor}), {flag: 'wx'});
         process.argv = [process.execPath, launcher, '--manifest', manifestPath,
           '--desktop-binding', bindingPath, '--run-dir', runDir];
         const output = [];
@@ -90,15 +95,15 @@ for (const outcome of ['supported', 'missing-flag', 'help-failure', 'version-fai
           return {stdout: outcome === 'missing-flag' ? current.replace('--startup-sign-out', '') : current};
         };
         if (outcome === 'supported') {
-          await launch({executeNative});
+          await launch({executeNative,hashStock});
           assert.equal(output.length, 1);
           assert.deepEqual(output[0], {status: 'preflight_only', version: native.version,
-            artifactsChecked: 5+lock.runtimeSourceFiles.length, desktopVersion: 'synthetic-desktop-version',
+            artifactsChecked: 5+lock.runtimeSourceFiles.length, desktopVersion: baseline.packageVersion, localExecutor, registeredCoreSuppressedByCliOverride: true,
             startupConfigSupported: true, desktopStarted: false});
         } else if (outcome === 'missing-flag') {
-          await assert.rejects(launch({executeNative}), /startup policy query/);
+          await assert.rejects(launch({executeNative,hashStock}), /startup policy query/);
         } else {
-          await assert.rejects(launch({executeNative}), error => error === failure && error.code === 17);
+          await assert.rejects(launch({executeNative,hashStock}), error => error === failure && error.code === 17);
         }
         assert.deepEqual(calls, outcome === 'version-failure' ? [['--version']] : [['--version'], ['app-server', '--help']]);
         if (outcome !== 'supported') assert.deepEqual(output, []);

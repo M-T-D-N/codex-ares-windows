@@ -30,7 +30,7 @@ function evaluatorEnv(source){
     /^CODEX_STEP_CONTROLLER_/i.test(key)
       ||(/^CODEX_ARES_/i.test(key)&&key.toUpperCase()!=='CODEX_ARES_EXPECTED_STORAGE_ROOTS')
       ||/^CODEX_PARENT_/i.test(key)
-      ||/^(CODEX_CLI_PATH|CODEX_THREAD_ID)$/i.test(key)
+      ||/^(CODEX_CLI_PATH|CODEX_TPP_LOCAL_EXECUTOR_CLI_PATH|CODEX_THREAD_ID)$/i.test(key)
       ||/^CODEX_LUNA_EVALUATOR$/i.test(key)
       ||/^TYPESAFE_API_KEY(?:_FILE)?$/i.test(key));
   return buildEnvironment(normalized,{CODEX_LUNA_EVALUATOR:'1'},{remove});

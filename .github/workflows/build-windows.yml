@@ -5,15 +5,58 @@ permissions:
 jobs:
   build:
     runs-on: windows-2022
+    timeout-minutes: 300
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_BUILD_JOBS: "2"
+      RUSTUP_TOOLCHAIN: 1.99.1-x86_64-pc-windows-msvc
+    defaults:
+      run:
+        shell: pwsh
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Select the locked toolchain in this disposable CI job
+      - name: Check workspace disk and physical RAM before restore
         run: |
-          rustup toolchain install 1.99.1 --profile minimal
-          rustup default 1.99.1
-      - name: Restore, build and bundle; no models or Desktop
-        shell: pwsh
-        run: ./scripts/setup.ps1 -BuildOnly
+          $drive = Get-PSDrive -Name $PWD.Drive.Name
+          $os = Get-CimInstance Win32_OperatingSystem
+          $ram = $os.TotalVisibleMemorySize * 1KB
+          Write-Host "Free disk bytes=$($drive.Free) RAM bytes=$ram available KiB=$($os.FreePhysicalMemory)"
+          if ($drive.Free -lt 32GB -or $ram -lt 8GB) {
+            throw 'Requires 32 GiB free workspace disk and 8 GiB visible RAM. Use a larger runner.'
+          }
+          foreach ($key in 'CARGO_HOME','RUSTUP_HOME','CARGO_TARGET_DIR','npm_config_cache') {
+            "$key=$(Join-Path $PWD ('build/' + $key))" >> $env:GITHUB_ENV
+          }
+      - name: Install locked toolchain in the isolated home
+        run: |
+          rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --no-self-update
+          if ($LASTEXITCODE -ne 0) { throw 'Rust installation failed' }
+          rustup which rustc
+          if ($LASTEXITCODE -ne 0) { throw 'Rust compiler unavailable' }
+      - name: Build and verify bundle without Desktop or models
+        run: |
+          ./scripts/setup.ps1 -BuildOnly
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+          node ./scripts/doctor.mjs --require-bundle
+          if ($LASTEXITCODE -ne 0) { throw 'Bundle verification failed' }
+          $record = Get-Content (Join-Path $env:CARGO_TARGET_DIR 'ares-native-build.json') -Raw | ConvertFrom-Json
+          if ($record.verification -cne 'BUNDLE_VERIFIED_DESKTOP_NOT_RUN' -or $record.binaries.Count -ne 5) {
+            throw 'Incomplete build record'
+          }
+          foreach ($binary in $record.binaries) {
+            $hash = (Get-FileHash -LiteralPath (Join-Path bundle $binary.name) -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($hash -cne $binary.sha256) { throw 'Bundle changed after verification' }
+            Write-Host "$hash  $($binary.name)"
+          }
+          Write-Host 'BUILD_ONLY_PASS'
+      - name: Report remaining space and build usage
+        if: always()
+        run: |
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name,Used,Free
+          Get-ChildItem -Directory build -ErrorAction SilentlyContinue | ForEach-Object {
+            $bytes = (Get-ChildItem -LiteralPath $_.FullName -File -Recurse -Force | Measure-Object Length -Sum).Sum
+            Write-Host "$($_.Name) bytes=$bytes"
+          }

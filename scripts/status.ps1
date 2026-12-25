@@ -27,6 +27,7 @@ function Get-StateFreshness($Receipt,$State,$DesktopMatches,$SupervisorMatches,$
   return 'current'
 }
 $output=[ordered]@{mode='explicit-model-route';backendObservation='unknown';backendKind='unknown';candidateVerified=$false;
+  modelBackend=$null;localExecutor=$null;registeredCoreSuppressedByCliOverride=$null
   backendTopology='unknown';operationalBackendEligible=$false;
   stateFreshness='unobserved';state=$null;lastRecordedState=$null;desktop=$null;middle=$null;backend=$null;supervisor=$null;
   selectionAuthority='current model picker selection at normal turn boundary';productionCallLimit=$null}
@@ -58,25 +59,31 @@ try {
   $output.desktopVersion=$packages[0].Version.ToString()
   $observed=Read-AresBackendObservation $desktopPath $nativePath $stockPath
   $output.backendObservation=$observed.state
+  $ids=Get-AresExecutionIdentities $observed $nativePath $manifest.native.sha256 $stockPath $proof.desktopNative.sha256
+  $output.modelBackend=$ids.modelBackend;$output.localExecutor=$ids.localExecutor
   if($observed.state -eq 'matched') {
     $desktopSha=(Get-FileHash -LiteralPath $desktopPath -Algorithm SHA256).Hash.ToLowerInvariant()
     $nativeSha=if($observed.kind -eq 'candidate'){$manifest.native.sha256}elseif($observed.kind -eq 'installed-stock'){
-      (Get-FileHash -LiteralPath $stockPath -Algorithm SHA256).Hash.ToLowerInvariant()
+      $proof.desktopNative.sha256
     }else{$null}
     if($nativeSha) {Assert-AresChainHashes $observed.chain $desktopSha $nativeSha}
     $again=Read-AresBackendObservation $desktopPath $nativePath $stockPath
     if($again.state -ne 'matched' -or -not(Test-AresBackendChainIdentity $observed.chain $again.chain)){
       throw 'Backend chain changed during observation.'
     }
+    if(-not(Test-AresSameExecutor $observed $again)){$output.localExecutor.identity='unexpected'}
+    $output.registeredCoreSuppressedByCliOverride=$ids.modelBackend.identity -eq 'ares-candidate'
     $output.backendKind=$observed.kind
     $output.backendTopology=if($observed.chain.middle){'node-service'}else{'direct-child-diagnostic'}
-    $output.operationalBackendEligible=Test-AresOperationalBackendChain $observed.chain $output.desktopVersion
+    $output.operationalBackendEligible=(Test-AresOperationalBackendChain $observed.chain $output.desktopVersion) -and
+      $ids.modelBackend.identity -eq 'ares-candidate' -and $ids.localExecutor.identity -in @('installed-stock','not-running')
     $output.desktop=ConvertTo-AresSafeProcess $observed.chain.desktop
     $output.middle=ConvertTo-AresSafeProcess $observed.chain.middle
     $output.backend=ConvertTo-AresSafeProcess $observed.chain.backend
   }
 } catch {
   $output.backendObservation='unknown';$output.backendKind='unknown'
+  if($output.modelBackend){$output.modelBackend.identity='unexpected'}
   $output.observationError=$_.Exception.GetType().Name
 }
 # Classification above is independent of a missing, historical, or unreadable receipt.
@@ -104,7 +111,8 @@ try {
     $backendMatches=$output.backendKind -eq 'candidate' -and $output.backendObservation -eq 'matched' -and $output.operationalBackendEligible
     $binding=Get-Content -LiteralPath $receipt.bindingPath -Raw | ConvertFrom-Json
     $manifestMatches=$manifestMatches -and $binding.packageVersion -ceq $output.desktopVersion -and
-      $binding.desktop.path -ceq $desktopPath
+      $binding.desktop.path -ceq $desktopPath -and $binding.localExecutor.path -ceq $stockPath -and
+      $binding.localExecutor.sha256 -ceq $proof.desktopNative.sha256 -and $output.operationalBackendEligible
     if($desktopMatches -and $backendMatches){Assert-AresChainHashes $observed.chain $binding.desktop.sha256 $manifest.native.sha256}
     $freshness=Get-StateFreshness $receipt $state $desktopMatches $supervisorMatches $backendMatches $manifestMatches ([datetimeoffset]::UtcNow)
     $output.receiptStatus=$receipt.status;$output.receiptStartedAt=$receipt.startedAt;$output.nativeVersion=$receipt.version

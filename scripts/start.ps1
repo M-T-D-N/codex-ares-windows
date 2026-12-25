@@ -158,7 +158,12 @@ function Confirm-AresLaunchIdentity($Result,[string]$Root,[string]$NativePath,[s
     [IO.Path]::GetFullPath((Join-Path $registered[0].InstallLocation 'app/ChatGPT.exe')) -cne $DesktopPath){
     throw 'Packaged launch outcome UNKNOWN: receipt does not bind the current registered Desktop version.'
   }
-  $observed=Read-AresBackendObservation $DesktopPath $NativePath ''
+  $stock=[IO.Path]::GetFullPath((Join-Path $registered[0].InstallLocation 'app/resources/codex.exe'))
+  if($binding.localExecutor.path -cne $stock -or $binding.localExecutor.sha256 -cnotmatch '^[a-f0-9]{64}$' -or
+    (Get-FileHash -LiteralPath $stock -Algorithm SHA256).Hash.ToLowerInvariant() -cne $binding.localExecutor.sha256){
+    throw 'Packaged launch outcome UNKNOWN: Local Work binding changed.'
+  }
+  $observed=Read-AresBackendObservation $DesktopPath $NativePath $stock
   $expected=[pscustomobject]@{desktop=$Result.desktop;middle=$Result.middle;backend=$Result.backend;kind='candidate'}
   if($observed.state -ne 'matched' -or $observed.kind -ne 'candidate' -or
     -not(Test-AresBackendChainIdentity $expected $observed.chain) -or
@@ -166,10 +171,15 @@ function Confirm-AresLaunchIdentity($Result,[string]$Root,[string]$NativePath,[s
     throw 'Packaged launch outcome UNKNOWN: recorded Desktop/backend identities do not match live processes. No retry was attempted.'
   }
   Assert-AresChainHashes $observed.chain $binding.desktop.sha256 $manifest.native.sha256
-  $again=Read-AresBackendObservation $DesktopPath $NativePath ''
-  if($again.state -ne 'matched' -or -not(Test-AresBackendChainIdentity $observed.chain $again.chain)) {
+  $ids=Get-AresExecutionIdentities $observed $NativePath $manifest.native.sha256 $stock $binding.localExecutor.sha256
+  if($ids.modelBackend.identity -ne 'ares-candidate' -or $ids.localExecutor.identity -notin @('not-running','installed-stock')){
+    throw 'Packaged launch outcome UNKNOWN: unexpected model or Local Work executable.'
+  }
+  $again=Read-AresBackendObservation $DesktopPath $NativePath $stock
+  if($again.state -ne 'matched' -or -not(Test-AresSameExecutor $observed $again) -or -not(Test-AresBackendChainIdentity $observed.chain $again.chain)) {
     throw 'Packaged launch outcome UNKNOWN: Desktop/backend chain changed during identity recheck.'
   }
+  $Result | Add-Member -NotePropertyMembers $ids -Force
 }
 function Write-AresLaunchCompletion([string]$Root,[string]$InvocationId,
   [ValidateSet('candidate_backend_verified','candidate_already_running','failed','unknown')][string]$Status,[string]$Message,$Desktop,$Backend,[string]$RunDir,
@@ -182,7 +192,10 @@ function Write-AresLaunchCompletion([string]$Root,[string]$InvocationId,
     $result.desktop=$Desktop;$result.backend=$Backend;$result.middle=$Middle;$result.runDir=$RunDir
     if(-not $ExpectedNativePath -or -not $ExpectedDesktopPath){throw 'Packaged launch outcome UNKNOWN: expected executable identities are required before success publication.'}
     # The packaged child holds the start mutex here; the outer parent checks again.
-    Confirm-AresLaunchIdentity ([pscustomobject]$result) $Root $ExpectedNativePath $ExpectedDesktopPath
+    $confirmed=[pscustomobject]$result
+    Confirm-AresLaunchIdentity $confirmed $Root $ExpectedNativePath $ExpectedDesktopPath
+    $result.modelBackend=$confirmed.modelBackend;$result.localExecutor=$confirmed.localExecutor
+    $result.registeredCoreSuppressedByCliOverride=$true
   }
   $stream=[IO.File]::Open($path,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::Read)
   try {
@@ -272,11 +285,17 @@ if(-not $PreflightOnly -and $PackagedLaunch -and $ContextTraceThreadId) {
   $env:CODEX_CONTEXT_TRACE_THREAD_ID=$ContextTraceThreadId
 }
 $stamp=Get-Date -Format 'yyyyMMdd-HHmmss-fff'
+$stockPath=[IO.Path]::GetFullPath((Join-Path $package.InstallLocation 'app/resources/codex.exe'))
+$stockHash=(Get-FileHash -LiteralPath $stockPath -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant()
+if($stockHash -cne $compat.desktop.sourceProtocolBaseline.desktopNativeSha256){
+  throw 'Installed Local Work CLI differs from the reviewed Desktop package.'
+}
 $bindingDir=Join-Path $repoRoot 'desktop-bindings'
 New-Item -ItemType Directory -Path $bindingDir -Force | Out-Null
 $bindingPath=Join-Path $bindingDir ($stamp+'.json')
 $binding=[ordered]@{schema=1;observedAt=[DateTime]::UtcNow.ToString('o');packageName=$package.Name;
   packageFullName=$package.PackageFullName;packageVersion=$package.Version.ToString();
+  localExecutor=@{path=$stockPath;sha256=$stockHash};registeredCoreSuppressedByCliOverride=$true
   registeredForCurrentUser=$true;desktop=@{path=$desktopPath;sha256=(Get-FileHash -LiteralPath $desktopPath -Algorithm SHA256).Hash.ToLowerInvariant()}}
 $binding | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $bindingPath -Encoding utf8
 $launcher=Join-Path $repoRoot 'src\launch.mjs'

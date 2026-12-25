@@ -12,9 +12,21 @@ $repoRoot=Split-Path -Parent $PSScriptRoot
 $lockPath=Join-Path $repoRoot 'patches/codex/upstream.lock.json'
 $lock=Get-Content -LiteralPath $lockPath -Raw | ConvertFrom-Json
 $lockSha256=(Get-FileHash -LiteralPath $lockPath -Algorithm SHA256).Hash.ToLowerInvariant()
+$previous=@{}
+foreach($key in 'CARGO_HOME','CARGO_TARGET_DIR','RUSTUP_HOME','RUSTUP_TOOLCHAIN','npm_config_cache','PATH','TEMP','TMP','TMPDIR','RUST_MIN_STACK'){
+  $previous[$key]=[Environment]::GetEnvironmentVariable($key,'Process')
+}
+try {
+if(-not $TargetDir){$TargetDir=$env:CARGO_TARGET_DIR}
 if(-not $TargetDir){$TargetDir=Join-Path $repoRoot 'build/target'}
+$TargetDir=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($TargetDir)
+$env:CARGO_TARGET_DIR=$TargetDir
+if(-not $env:CARGO_HOME){$env:CARGO_HOME=Join-Path $repoRoot 'build/cache/cargo'}
+if(-not $env:RUSTUP_HOME){$env:RUSTUP_HOME=Join-Path $repoRoot 'build/toolchains/rustup'}
+foreach($cache in @($env:CARGO_HOME,$env:RUSTUP_HOME)){
+  if($cache -notmatch '^[a-zA-Z]:[\\/]'){throw 'Explicit build homes must be absolute local paths.'}
+}
 $SourceDir=[IO.Path]::GetFullPath($SourceDir)
-$TargetDir=[IO.Path]::GetFullPath($TargetDir)
 $cargo=(Get-Command cargo -ErrorAction Stop).Source
 $rust=(Get-Command rustc -ErrorAction Stop).Source
 $rustVersion=(& $rust --version).Trim()
@@ -117,20 +129,29 @@ $record.finishedAt=[DateTime]::UtcNow.ToString('o');$record.exitCode=$code
 $record.elapsedSeconds=([DateTime]::UtcNow-$started).TotalSeconds
 $record | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $recordPath -Encoding utf8
 if($code -ne 0){exit $code}
-if($SkipBundle){$record.postBuild='bundle_not_run';$record|ConvertTo-Json -Depth 6|Set-Content -LiteralPath $recordPath -Encoding utf8;exit 0}
+$record.verification='NATIVE_BUILT_ONLY'
+if($SkipBundle){Write-Output $record.verification;$record.postBuild='bundle_not_run';$record|ConvertTo-Json -Depth 6|Set-Content -LiteralPath $recordPath -Encoding utf8;exit 0}
 try {
   $record.postBuild='bundle_pending'
   & node (Join-Path $PSScriptRoot 'bundle.mjs') --target $TargetDir
   if($LASTEXITCODE -ne 0){throw 'Bundle creation failed; partial outputs were preserved.'}
+  & (Join-Path $PSScriptRoot 'doctor.ps1') --require-bundle
+  if($LASTEXITCODE -ne 0){throw 'Required bundle verification failed.'}
   $record.postBuild='bundled_contract_not_run'
-  if($SkipDesktopProtocol){Write-Output 'Local Desktop contract NOT_RUN; start remains guarded.';return}
+  $record.verification='BUNDLE_VERIFIED_DESKTOP_NOT_RUN'
+  if($SkipDesktopProtocol){Write-Output $record.verification;return}
   & (Join-Path $PSScriptRoot 'verify-desktop-protocol.ps1') -SourceDir $SourceDir
   if($LASTEXITCODE -ne 0){throw 'Built candidate has no accepted local contract proof.'}
   $record.postBuild='bundled_contract_verified'
+  $record.verification='DESKTOP_CONTRACT_VERIFIED'
+  Write-Output $record.verification
 } catch {
   $record.postBuildError=$_.Exception.Message
   $record.postBuild=if($record.postBuild -eq 'bundle_pending'){'bundle_failed'}else{'contract_failed'}
   throw
 } finally {
   $record|ConvertTo-Json -Depth 6|Set-Content -LiteralPath $recordPath -Encoding utf8
+}
+} finally {
+  foreach($key in $previous.Keys){[Environment]::SetEnvironmentVariable($key,$previous[$key],'Process')}
 }
