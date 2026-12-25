@@ -144,6 +144,9 @@ try {
     if($global:AresBackendTestState.denied){throw [UnauthorizedAccessException]::new('synthetic denied SECRET')}
     if($Filter -eq 'ProcessId = 9'){return $global:AresBackendTestState.supervisor}
     $global:AresBackendTestState.census++
+    if($global:AresBackendTestState.sequence){
+      return $global:AresBackendTestState.sequence[$global:AresBackendTestState.census-1].rows
+    }
     if($global:AresBackendTestState.replaceMiddle -and $global:AresBackendTestState.census -gt 1){$changed=Clone $global:AresBackendTestState.rows;$changed[1].CreationDate='2026-12-01T00:00:02.500Z';return $changed}
     return $global:AresBackendTestState.rows
   }
@@ -271,6 +274,41 @@ try {
   $global:AresBackendTestState.rows=@($root,$middle,$backend,$executor)
   Confirm-AresLaunchIdentity $launch $fixture $candidatePath $desktopPath
   Check ($launch.modelBackend.identity -ceq 'ares-candidate' -and $launch.localExecutor.identity -ceq 'installed-stock') 'start records both verified executables'
+  $emptyFrame=@{rows=@($root,$middle,$backend)}
+  $stockFrame=@{rows=@($root,$middle,$backend,$executor)}
+  $newPidFrame=@{rows=@($root,$middle,$backend,$twin)}
+  $lateWrong=Process 13 10 $candidatePath $desktopArgs 3
+  $lateUnknown=Process 13 10 (Join-Path $fixture 'unknown/codex.exe') $desktopArgs 3
+  $lateWrong.SessionId=$lateUnknown.SessionId=$testSession
+  $newTime=Clone $executor;$newTime.CreationDate='2026-12-01T00:00:05.000Z'
+  $newBackend=Clone $backend;$newBackend.ProcessId=22
+  $changedBackendFrame=@{rows=@($root,$middle,$newBackend,$executor)}
+  foreach($case in @(
+    @{label='late stock';frames=@($emptyFrame,$stockFrame,$stockFrame);accept=$true},
+    @{label='late candidate';frames=@($emptyFrame,@{rows=@($root,$middle,$backend,$lateWrong)})},
+    @{label='late unknown';frames=@($emptyFrame,@{rows=@($root,$middle,$backend,$lateUnknown)})},
+    @{label='stock PID replacement';frames=@($stockFrame,$newPidFrame)},
+    @{label='unstable stock PID';frames=@($emptyFrame,$stockFrame,$newPidFrame)},
+    @{label='reused stock PID';frames=@($emptyFrame,$stockFrame,@{rows=@($root,$middle,$backend,$newTime)})},
+    @{label='late stock disappeared';frames=@($emptyFrame,$stockFrame,$emptyFrame)},
+    @{label='backend replacement';frames=@($emptyFrame,$changedBackendFrame)},
+    @{label='unstable backend';frames=@($emptyFrame,$stockFrame,$changedBackendFrame)}
+  )){
+    $global:AresBackendTestState.census=0
+    $global:AresBackendTestState.sequence=$case.frames
+    $trial=[pscustomobject]@{status=$launch.status;invocationId=$launch.invocationId;desktop=$root;middle=$middle;backend=$backend;runDir=$runDir}
+    $accepted=$true
+    try{Confirm-AresLaunchIdentity $trial $fixture $candidatePath $desktopPath}
+    catch{if($_.Exception.Message -notlike 'Packaged launch outcome UNKNOWN:*'){throw};$accepted=$false}
+    Check ($accepted -eq [bool]$case.accept -and $global:AresBackendTestState.census -eq $case.frames.Count) $case.label
+    if($accepted){
+      Check ($trial.localExecutor.identity -ceq 'installed-stock' -and $trial.localExecutor.pid -eq 13 -and
+        $trial.localExecutor.sha256 -ceq $stockBinding.sha256 -and $trial.modelBackend.identity -ceq 'ares-candidate') 'late stock receipt'
+    }
+    [Console]::WriteLine('PASS transition '+$case.label)
+  }
+  $global:AresBackendTestState.sequence=$null
+  $global:AresBackendTestState.census=0
   foreach($prefix in @('--enable respect_system_proxy','--unknown value')) {
     $invalidChild=Process 14 10 $candidatePath "$prefix exec-server" 3
     $invalidChild.SessionId=$testSession

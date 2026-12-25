@@ -10,7 +10,7 @@
   "runtimeDependencies": "Pinned gpt-tokenizer installed by setup; no dependency tree distributed",
   "binaryDistribution": false,
   "qualification": "Gate 4 preparation candidate based on preview.7 for Desktop 26.1218.6710.0. Local simulated regression only. A CLI override suppresses Registered Core. Live Desktop, Local Work, model trials and clean build are not attested by this snapshot.",
-  "sourceSnapshotSha256": "10ec4df37f9999a8bd1bf9491376f8fd9eff3577f17a387f77f37e311152c9ca",
+  "sourceSnapshotSha256": "ec42be3e63c9aa6ce1dfc89d7961451f59bfb5600ccf2a8f10c11a23edd83c4b",
   "sourceSnapshotMethod": "sha256(sorted POSIX path + NUL + file sha256 + LF), excludes publication manifest",
   "files": [
     {
@@ -340,8 +340,8 @@
     },
     {
       "path": "scripts/start.ps1",
-      "bytes": 29660,
-      "sha256": "b24fdc8e82de018759ccfb5d042bc8ce051e8b4a97df5c39d7d728a5880969d9"
+      "bytes": 30645,
+      "sha256": "26a62ffc606b266150b0be248e196683b3d11beb1b8a52822cafa92ad9e9bde0"
     },
     {
       "path": "scripts/status.ps1",
@@ -440,8 +440,8 @@
     },
     {
       "path": "tests/backend-discovery.ps1",
-      "bytes": 28781,
-      "sha256": "c932e5357b67522b24ed662dce7ffb0afbcc37040d709bf9d7697fe5438210a3"
+      "bytes": 31307,
+      "sha256": "7b9801df1f322ecf16009941da1d6776c8860907a45ad511609a97eba08983f9"
     },
     {
       "path": "tests/build-pipeline.ps1",
@@ -485,8 +485,8 @@
     },
     {
       "path": "tests/unit/backend-discovery.test.mjs",
-      "bytes": 723,
-      "sha256": "2fb651877fdd3d17fa4e1c28dababeca6fda45ca13440b6616610dba69eb6355"
+      "bytes": 1023,
+      "sha256": "697fb0f486cf3d43049ad7fccc67e594918eea07b47f40a620566a9ea4dad25f"
     },
     {
       "path": "tests/unit/build-pipeline.test.mjs",

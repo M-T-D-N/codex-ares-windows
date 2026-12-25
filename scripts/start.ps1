@@ -176,8 +176,23 @@ function Confirm-AresLaunchIdentity($Result,[string]$Root,[string]$NativePath,[s
     throw 'Packaged launch outcome UNKNOWN: unexpected model or Local Work executable.'
   }
   $again=Read-AresBackendObservation $DesktopPath $NativePath $stock
-  if($again.state -ne 'matched' -or -not(Test-AresSameExecutor $observed $again) -or -not(Test-AresBackendChainIdentity $observed.chain $again.chain)) {
+  if($again.state -ne 'matched' -or -not(Test-AresBackendChainIdentity $observed.chain $again.chain)) {
     throw 'Packaged launch outcome UNKNOWN: Desktop/backend chain changed during identity recheck.'
+  }
+  if(-not(Test-AresSameExecutor $observed $again)) {
+    # A lazy Local Work start may overlap hashing. Never retry an existing or invalid executor.
+    if($ids.localExecutor.identity -cne 'not-running' -or -not $again.executorValid -or -not $again.executor) {
+      throw 'Packaged launch outcome UNKNOWN: Local Work changed during identity recheck.'
+    }
+    $ids=Get-AresExecutionIdentities $again $NativePath $manifest.native.sha256 $stock $binding.localExecutor.sha256
+    if($ids.modelBackend.identity -cne 'ares-candidate' -or $ids.localExecutor.identity -cne 'installed-stock') {
+      throw 'Packaged launch outcome UNKNOWN: unexpected late Local Work executable or model backend.'
+    }
+    $stable=Read-AresBackendObservation $DesktopPath $NativePath $stock
+    if($stable.state -ne 'matched' -or -not(Test-AresBackendChainIdentity $observed.chain $stable.chain) -or
+      -not(Test-AresSameExecutor $again $stable)) {
+      throw 'Packaged launch outcome UNKNOWN: late Local Work or backend did not stabilize.'
+    }
   }
   $Result | Add-Member -NotePropertyMembers $ids -Force
 }
